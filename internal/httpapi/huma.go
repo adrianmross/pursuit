@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"strconv"
+	"strings"
 	"sync"
 
 	"github.com/adrianmross/appkit/humax"
@@ -28,6 +29,8 @@ func (s *Server) registerAPI(mux *http.ServeMux) {
 	s.registerFields()
 	s.registerWebhooks()
 	s.registerStanding()
+	s.registerCompanies()
+	s.registerRoles()
 }
 
 // The inputs most operations share: a JSON body, a record named in the path,
@@ -41,11 +44,58 @@ type (
 		humax.Write
 		ID string `path:"id"`
 	}
+	idIn struct {
+		humax.Fields
+		ID string `path:"id"`
+	}
+	idBodyIn[B any] struct {
+		humax.Write
+		ID   string `path:"id"`
+		Body B
+	}
 )
 
-// sliceIn is the query of a list that is loaded whole: it returns every row
+// deleteIn deletes a record that carries a version: the caller names the one
+// it saw, in the query or in If-Match.
+// ponytail: an Idempotency-Key's hash covers the query, not If-Match, so a
+// key reused with another If-Match version replays instead of conflicting.
+type deleteIn struct {
+	humax.Write
+	ID      string `path:"id"`
+	Version int    `query:"version" minimum:"1" doc:"The record's version from the latest get. Required here or in If-Match."`
+	IfMatch string `header:"If-Match" doc:"The record's version, in place of the version query parameter."`
+}
+
+func (d *deleteIn) version() (int, error) {
+	if d.Version > 0 {
+		return d.Version, nil
+	}
+	raw := strings.Trim(strings.TrimSpace(d.IfMatch), `"`)
+	if raw == "" {
+		return 0, domain.Validation("version is required").WithHint("pass version as a query parameter or If-Match header")
+	}
+	n, err := strconv.Atoi(raw)
+	if err != nil || n < 1 {
+		return 0, domain.Validation("invalid version").WithHint("version is a positive integer from the latest get")
+	}
+	return n, nil
+}
+
+// versionedDelete registers a delete that names the version it saw.
+func (s *Server) versionedDelete(op huma.Operation, del func(ctx context.Context, id string, version int) (domain.Deleted, error)) {
+	op.Responses["409"] = &huma.Response{Ref: "#/components/responses/Conflict"}
+	humax.Mutate(s.api, s.Svc.DB, op, nil, func(ctx context.Context, in *deleteIn) (domain.Deleted, error) {
+		v, err := in.version()
+		if err != nil {
+			return domain.Deleted{}, err
+		}
+		return del(ctx, in.ID, v)
+	})
+}
+
+// SliceIn is the query of a list that is loaded whole: it returns every row
 // unless limit is set, and pages by offset.
-type sliceIn struct {
+type SliceIn struct {
 	humax.Fields
 	Limit  int    `query:"limit" minimum:"1" maximum:"200" doc:"Page size, 1 to 200. Without it the list returns every row."`
 	Cursor string `query:"cursor" doc:"page.next_cursor from the previous page, unchanged."`
@@ -54,7 +104,7 @@ type sliceIn struct {
 // pageSlice is the page of rows that in asks for.
 // ponytail: httpx.PageSlice's paging, repeated; move both onto one function
 // in appkit's paging when another app needs it.
-func pageSlice[T any](in *sliceIn, rows []T, err error) (domain.Page[T], error) {
+func pageSlice[T any](in *SliceIn, rows []T, err error) (domain.Page[T], error) {
 	if err != nil {
 		return domain.Page[T]{}, err
 	}
@@ -88,8 +138,9 @@ func pageSlice[T any](in *sliceIn, rows []T, err error) (domain.Page[T], error) 
 	return out, nil
 }
 
-// listIn is the query of a list that sorts and searches.
-type listIn struct {
+// ListIn is the query of a list that sorts and searches. Exported, like
+// SliceIn, so another input can embed it: Huma skips an unexported embed.
+type ListIn struct {
 	humax.Fields
 	Limit  int    `query:"limit" minimum:"1" maximum:"200" doc:"Page size, 1 to 200. Lists that return everything by default page only when it is set."`
 	Cursor string `query:"cursor" doc:"page.next_cursor from the previous page, unchanged."`
@@ -97,7 +148,7 @@ type listIn struct {
 	Q      string `query:"q" doc:"Text search."`
 }
 
-func (l *listIn) query() (domain.ListQuery, error) {
+func (l *ListIn) query() (domain.ListQuery, error) {
 	q := domain.ListQuery{Limit: l.Limit, Sort: l.Sort, Q: l.Q}
 	if l.Cursor != "" {
 		c, err := paging.DecodeCursor(l.Cursor)
@@ -111,7 +162,7 @@ func (l *listIn) query() (domain.ListQuery, error) {
 
 func (s *Server) registerTags() {
 	humax.Get(s.api, spec.Operation("GET", "/v1/tags", "List tags", spec.Op{CLI: "pursuit tags list"}), domain.TagFields,
-		func(ctx context.Context, in *listIn) (domain.Page[domain.Tag], error) {
+		func(ctx context.Context, in *ListIn) (domain.Page[domain.Tag], error) {
 			q, err := in.query()
 			if err != nil {
 				return domain.Page[domain.Tag]{}, err
@@ -136,7 +187,7 @@ func (s *Server) registerTags() {
 
 func (s *Server) registerFields() {
 	humax.Get(s.api, spec.Operation("GET", "/v1/fields", "List custom fields", spec.Op{CLI: "pursuit fields list"}), domain.CustomFieldFields,
-		func(ctx context.Context, in *listIn) (domain.Page[domain.CustomField], error) {
+		func(ctx context.Context, in *ListIn) (domain.Page[domain.CustomField], error) {
 			q, err := in.query()
 			if err != nil {
 				return domain.Page[domain.CustomField]{}, err
@@ -161,7 +212,7 @@ type WebhookInput struct {
 
 func (s *Server) registerWebhooks() {
 	humax.Get(s.api, spec.Operation("GET", "/v1/webhooks", "List webhooks. Without limit it returns all", spec.Op{CLI: "pursuit webhooks list"}), nil,
-		func(ctx context.Context, in *sliceIn) (domain.Page[service.WebhookView], error) {
+		func(ctx context.Context, in *SliceIn) (domain.Page[service.WebhookView], error) {
 			rows, err := s.Svc.ListWebhooks(ctx)
 			return pageSlice(in, rows, err)
 		})
@@ -183,7 +234,7 @@ type StandingInput struct {
 
 func (s *Server) registerStanding() {
 	humax.Get(s.api, spec.Operation("GET", "/v1/standing", "List standing answers. Without limit it returns all", spec.Op{CLI: "pursuit standing list"}), nil,
-		func(ctx context.Context, in *sliceIn) (domain.Page[sqlstore.StandingAnswer], error) {
+		func(ctx context.Context, in *SliceIn) (domain.Page[sqlstore.StandingAnswer], error) {
 			rows, err := s.Svc.ListStanding(ctx)
 			return pageSlice(in, rows, err)
 		})
@@ -198,6 +249,61 @@ func (s *Server) registerStanding() {
 		}) (domain.Deleted, error) {
 			return s.Svc.DeleteStanding(ctx, in.Key)
 		})
+}
+
+func (s *Server) registerCompanies() {
+	humax.Get(s.api, spec.Operation("GET", "/v1/companies", "List companies", spec.Op{CLI: "pursuit companies list"}), domain.CompanyFields,
+		func(ctx context.Context, in *ListIn) (domain.Page[domain.Company], error) {
+			q, err := in.query()
+			if err != nil {
+				return domain.Page[domain.Company]{}, err
+			}
+			return s.Svc.ListCompanies(ctx, q)
+		})
+	humax.Mutate(s.api, s.Svc.DB, spec.Operation("POST", "/v1/companies", "Create a company", spec.Op{Status: 201, CLI: "pursuit companies create --name Example"}), domain.CompanyFields,
+		func(ctx context.Context, in *bodyIn[service.CompanyInput]) (domain.Company, error) {
+			return s.Svc.CreateCompany(ctx, in.Body)
+		})
+	humax.Get(s.api, spec.Operation("GET", "/v1/companies/{id}", "Get a company", spec.Op{CLI: "pursuit companies get COMPANY_ID"}), domain.CompanyFields,
+		func(ctx context.Context, in *idIn) (domain.Company, error) {
+			return s.Svc.GetCompany(ctx, in.ID)
+		})
+	humax.Mutate(s.api, s.Svc.DB, spec.Operation("PATCH", "/v1/companies/{id}", "Update a company. body.version is required", spec.Op{CLI: "pursuit companies update COMPANY_ID --website https://example.com"}), domain.CompanyFields,
+		func(ctx context.Context, in *idBodyIn[service.CompanyPatch]) (domain.Company, error) {
+			return s.Svc.UpdateCompany(ctx, in.ID, in.Body)
+		})
+	s.versionedDelete(spec.Operation("DELETE", "/v1/companies/{id}", "Delete a company", spec.Op{CLI: "pursuit companies delete COMPANY_ID"}), s.Svc.DeleteCompany)
+}
+
+func (s *Server) registerRoles() {
+	humax.Get(s.api, spec.Operation("GET", "/v1/roles", "List roles", spec.Op{CLI: "pursuit roles list --company Example"}), domain.RoleFields,
+		func(ctx context.Context, in *struct {
+			ListIn
+			Company   string `query:"company" doc:"Company name."`
+			CompanyID string `query:"company_id"`
+			Fit       string `query:"fit"`
+			Source    string `query:"source"`
+		}) (domain.Page[domain.Role], error) {
+			q, err := in.query()
+			if err != nil {
+				return domain.Page[domain.Role]{}, err
+			}
+			q.Company, q.CompanyID, q.Fit, q.Source = in.Company, in.CompanyID, in.Fit, in.Source
+			return s.Svc.ListRoles(ctx, q)
+		})
+	humax.Mutate(s.api, s.Svc.DB, spec.Operation("POST", "/v1/roles", "Create a role", spec.Op{Status: 201, CLI: "pursuit roles create --company Example --title Engineer"}), domain.RoleFields,
+		func(ctx context.Context, in *bodyIn[service.RoleInput]) (domain.Role, error) {
+			return s.Svc.CreateRole(ctx, in.Body)
+		})
+	humax.Get(s.api, spec.Operation("GET", "/v1/roles/{id}", "Get a role", spec.Op{CLI: "pursuit roles get ROLE_ID"}), domain.RoleFields,
+		func(ctx context.Context, in *idIn) (domain.Role, error) {
+			return s.Svc.GetRole(ctx, in.ID)
+		})
+	humax.Mutate(s.api, s.Svc.DB, spec.Operation("PATCH", "/v1/roles/{id}", "Update a role. body.version is required", spec.Op{CLI: "pursuit roles update ROLE_ID --salary '$150k'"}), domain.RoleFields,
+		func(ctx context.Context, in *idBodyIn[service.RolePatch]) (domain.Role, error) {
+			return s.Svc.UpdateRole(ctx, in.ID, in.Body)
+		})
+	s.versionedDelete(spec.Operation("DELETE", "/v1/roles/{id}", "Delete a role", spec.Op{CLI: "pursuit roles delete ROLE_ID"}), s.Svc.DeleteRole)
 }
 
 // Document is the OpenAPI description served at /openapi.json: the routes
