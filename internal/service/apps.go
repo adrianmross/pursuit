@@ -30,65 +30,65 @@ func (o *OptString) UnmarshalJSON(b []byte) error {
 }
 
 type ApplicationInput struct {
-	CompanyID     string   `json:"company_id"`
-	Company       string   `json:"company"`
-	Website       string   `json:"website"`
-	RoleID        string   `json:"role_id"`
-	Title         string   `json:"title"`
-	Location      string   `json:"location"`
-	Salary        string   `json:"salary"`
-	Fit           string   `json:"fit"`
-	PostingURL    string   `json:"posting_url"`
-	Source        string   `json:"source"`
-	JobType       string   `json:"job_type"`
-	Status        string   `json:"status"`
-	AppliedDate   string   `json:"applied_date"`
-	NextStep      string   `json:"next_step"`
-	Notes         string   `json:"notes"`
-	ResumeVersion string   `json:"resume_version"`
-	ResumeFileRef string   `json:"resume_file_ref"`
-	ContactEmail  string   `json:"contact_email"`
-	ExternalID    string   `json:"external_id"`
-	Tags          []string `json:"tags"`
-	OccurredAt    string   `json:"occurred_at"`
+	CompanyID     string   `json:"company_id" required:"false"`
+	Company       string   `json:"company" required:"false"`
+	Website       string   `json:"website" required:"false"`
+	RoleID        string   `json:"role_id" required:"false"`
+	Title         string   `json:"title" required:"false"`
+	Location      string   `json:"location" required:"false"`
+	Salary        string   `json:"salary" required:"false"`
+	Fit           string   `json:"fit" required:"false"`
+	PostingURL    string   `json:"posting_url" required:"false"`
+	Source        string   `json:"source" required:"false"`
+	JobType       string   `json:"job_type" required:"false"`
+	Status        string   `json:"status" required:"false"`
+	AppliedDate   string   `json:"applied_date" required:"false"`
+	NextStep      string   `json:"next_step" required:"false"`
+	Notes         string   `json:"notes" required:"false"`
+	ResumeVersion string   `json:"resume_version" required:"false"`
+	ResumeFileRef string   `json:"resume_file_ref" required:"false"`
+	ContactEmail  string   `json:"contact_email" required:"false"`
+	ExternalID    string   `json:"external_id" required:"false"`
+	Tags          []string `json:"tags" required:"false"`
+	OccurredAt    string   `json:"occurred_at" required:"false"`
 }
 
 type ApplicationPatch struct {
-	Version       int       `json:"version"`
-	Status        *string   `json:"status"`
-	AppliedDate   OptString `json:"applied_date"`
-	NextStep      *string   `json:"next_step"`
-	Notes         *string   `json:"notes"`
-	ResumeVersion *string   `json:"resume_version"`
-	ResumeFileRef *string   `json:"resume_file_ref"`
-	ContactEmail  *string   `json:"contact_email"`
-	TrackedBy     *string   `json:"tracked_by"`
+	Version       int       `json:"version" minimum:"1" doc:"The application's version from the latest get."`
+	Status        *string   `json:"status" required:"false"`
+	AppliedDate   OptString `json:"applied_date" required:"false"`
+	NextStep      *string   `json:"next_step" required:"false"`
+	Notes         *string   `json:"notes" required:"false"`
+	ResumeVersion *string   `json:"resume_version" required:"false"`
+	ResumeFileRef *string   `json:"resume_file_ref" required:"false"`
+	ContactEmail  *string   `json:"contact_email" required:"false"`
+	TrackedBy     *string   `json:"tracked_by" required:"false"`
 	// StagePlan replaces this application's stage names and skipped stages;
 	// an empty object resets them.
-	StagePlan  *domain.StagePlan `json:"stage_plan"`
-	Company    *string           `json:"company"`
-	Title      *string           `json:"title"`
-	Location   *string           `json:"location"`
-	Salary     *string           `json:"salary"`
-	Fit        *string           `json:"fit"`
-	PostingURL *string           `json:"posting_url"`
-	Source     *string           `json:"source"`
-	JobType    *string           `json:"job_type"`
+	StagePlan  *domain.StagePlan `json:"stage_plan" required:"false"`
+	Company    *string           `json:"company" required:"false"`
+	Title      *string           `json:"title" required:"false"`
+	Location   *string           `json:"location" required:"false"`
+	Salary     *string           `json:"salary" required:"false"`
+	Fit        *string           `json:"fit" required:"false"`
+	PostingURL *string           `json:"posting_url" required:"false"`
+	Source     *string           `json:"source" required:"false"`
+	JobType    *string           `json:"job_type" required:"false"`
 }
 
 type TransitionInput struct {
-	Version    int     `json:"version"`
-	Status     string  `json:"status"`
-	NextStep   *string `json:"next_step"`
-	Note       string  `json:"note"`
-	OccurredAt string  `json:"occurred_at"`
+	Version    int     `json:"version" minimum:"1" doc:"The application's version from the latest get."`
+	Status     string  `json:"status" minLength:"1"`
+	NextStep   *string `json:"next_step" required:"false"`
+	Note       string  `json:"note" required:"false"`
+	OccurredAt string  `json:"occurred_at" required:"false"`
 }
 
 type EventInput struct {
-	Kind       string `json:"kind"`
-	Title      string `json:"title"`
-	Body       string `json:"body"`
-	OccurredAt string `json:"occurred_at"`
+	Kind       string `json:"kind" required:"false"`
+	Title      string `json:"title" required:"false"`
+	Body       string `json:"body" required:"false"`
+	OccurredAt string `json:"occurred_at" required:"false"`
 }
 
 type TagInput struct {
@@ -96,8 +96,8 @@ type TagInput struct {
 }
 
 type AttachTagInput struct {
-	Name  string `json:"name"`
-	TagID string `json:"tag_id"`
+	Name  string `json:"name" required:"false"`
+	TagID string `json:"tag_id" required:"false"`
 }
 
 func (s *Service) CreateApplication(ctx context.Context, in ApplicationInput) (domain.Application, error) {
@@ -823,7 +823,7 @@ type FieldInput struct {
 }
 
 type SetFieldValueInput struct {
-	Value string `json:"value"`
+	Value string `json:"value" required:"false"`
 }
 
 func (s *Service) CreateField(ctx context.Context, in FieldInput) (domain.CustomField, error) {

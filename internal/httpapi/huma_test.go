@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -278,5 +279,121 @@ func TestAccountReadsLinksAndDocumentsAreTypedOperations(t *testing.T) {
 	}
 	if code, _ := e.json(t, "GET", "/v1/documents/nope", e.token, nil); code != 404 {
 		t.Errorf("missing document: %d", code)
+	}
+}
+
+// TestApplicationsAreTypedOperations covers the application routes: the
+// list's repeated and comma-separated filters, a date that tells null from
+// absent, and resetting a stage plan with an empty object.
+func TestApplicationsAreTypedOperations(t *testing.T) {
+	e := newEnv(t)
+	send := func(method, path, body string) (int, string) {
+		t.Helper()
+		code, b, _ := e.do(t, method, path, e.token, []byte(body), nil)
+		return code, strings.TrimSpace(string(b))
+	}
+	code, app := e.json(t, "POST", "/v1/applications", e.token, map[string]any{"company": "Example", "title": "Engineer"})
+	if code != 201 || !strings.HasSuffix(app["$schema"].(string), "/schemas/Application.json") {
+		t.Fatalf("create: %d %v", code, app)
+	}
+	id, first := app["id"].(string), app["status"].(string)
+	if code, body := send("POST", "/v1/applications", `{"company":"Example","title":"Staff","status":"screening","tags":["remote"]}`); code != 201 {
+		t.Fatalf("second: %d %s", code, body)
+	}
+	count := func(query string) int {
+		t.Helper()
+		code, list := e.json(t, "GET", "/v1/applications"+query, e.token, nil)
+		if code != 200 {
+			t.Fatalf("list %s: %d %v", query, code, list)
+		}
+		return len(list["data"].([]any))
+	}
+	for query, want := range map[string]int{
+		"": 2, "?status=": 2, "?status=" + first: 1, "?status=" + first + ",screening": 2, "?status=" + first + "&status=screening": 2,
+		"?status_not=screening": 1, "?tag=remote": 1, "?stale=false&archived=0": 2, "?archived=true": 0, "?q=Staff&fields=id,title": 1,
+	} {
+		if got := count(query); got != want {
+			t.Errorf("list %q: %d rows, want %d", query, got, want)
+		}
+	}
+	for _, bad := range []string{"?status=nope", "?stale=maybe", "?limit=0", "?nope=1"} {
+		if code, _ := e.json(t, "GET", "/v1/applications"+bad, e.token, nil); code != 400 {
+			t.Errorf("list %s: %d", bad, code)
+		}
+	}
+
+	patch := func(body string) map[string]any {
+		t.Helper()
+		code, got := e.json(t, "GET", "/v1/applications/"+id, e.token, nil)
+		if code != 200 {
+			t.Fatalf("get: %d %v", code, got)
+		}
+		version := strings.TrimSuffix(strings.TrimPrefix(body, "{"), "}")
+		code, out, _ := e.do(t, "PATCH", "/v1/applications/"+id, e.token, []byte(`{"version":`+strconv.Itoa(int(got["version"].(float64)))+`,`+version+`}`), nil)
+		if code != 200 {
+			t.Fatalf("patch %s: %d %s", body, code, out)
+		}
+		_, got = e.json(t, "GET", "/v1/applications/"+id, e.token, nil)
+		return got
+	}
+	if got := patch(`{"applied_date":"2026-11-02"}`); got["applied_date"] != "2026-11-02" {
+		t.Errorf("applied_date set: %v", got["applied_date"])
+	}
+	if got := patch(`{"next_step":"call"}`); got["applied_date"] != "2026-11-02" || got["next_step"] != "call" {
+		t.Errorf("applied_date left alone when absent: %v", got)
+	}
+	if got := patch(`{"applied_date":null}`); got["applied_date"] != nil {
+		t.Errorf("applied_date cleared by null: %v", got["applied_date"])
+	}
+	if got := patch(`{"stage_plan":{"labels":{"screening":"Phone screen"}}}`); got["stage_plan"] == nil {
+		t.Errorf("stage_plan set: %v", got)
+	}
+	if got := patch(`{"stage_plan":{}}`); got["stage_plan"] != nil {
+		t.Errorf("stage_plan reset by an empty object: %v", got["stage_plan"])
+	}
+	if code, body := send("PATCH", "/v1/applications/"+id, `{"notes":"no version"}`); code != 400 {
+		t.Errorf("patch without a version: %d %s", code, body)
+	}
+
+	_, cur := e.json(t, "GET", "/v1/applications/"+id, e.token, nil)
+	v := strconv.Itoa(int(cur["version"].(float64)))
+	if code, body := send("POST", "/v1/applications/"+id+"/transition?fields=status", `{"version":`+v+`,"status":"screening"}`); code != 200 || body != `{"status":"screening"}` {
+		t.Errorf("transition: %d %s", code, body)
+	}
+	if code, body := send("POST", "/v1/applications/"+id+"/events", `{"kind":"note","body":"hello"}`); code != 201 || !strings.Contains(body, `"kind":"note"`) {
+		t.Errorf("add event: %d %s", code, body)
+	}
+	if code, events := e.json(t, "GET", "/v1/applications/"+id+"/events?limit=1", e.token, nil); code != 200 || len(events["data"].([]any)) != 1 {
+		t.Errorf("events: %d %v", code, events)
+	}
+	if code, _ := e.json(t, "GET", "/v1/applications/"+id+"/events?q=x", e.token, nil); code != 400 {
+		t.Errorf("events take no q: %d", code)
+	}
+	code, tagged := e.json(t, "POST", "/v1/applications/"+id+"/tags", e.token, map[string]any{"name": "onsite"})
+	if code != 200 || len(tagged["tags"].([]any)) != 1 {
+		t.Fatalf("attach tag: %d %v", code, tagged)
+	}
+	_, tags := e.json(t, "GET", "/v1/tags?q=onsite", e.token, nil)
+	if code, body := send("DELETE", "/v1/applications/"+id+"/tags/"+tags["data"].([]any)[0].(map[string]any)["id"].(string), ""); code != 200 || !strings.Contains(body, `"tags":[]`) {
+		t.Errorf("detach tag: %d %s", code, body)
+	}
+	_, field := e.json(t, "POST", "/v1/fields", e.token, map[string]any{"name": "Level", "type": "text"})
+	if code, body := send("POST", "/v1/applications/"+id+"/fields/"+field["id"].(string), `{"value":"L5"}`); code != 200 || !strings.Contains(body, `"Level":"L5"`) && !strings.Contains(body, `"L5"`) {
+		t.Errorf("set field: %d %s", code, body)
+	}
+	_, cur = e.json(t, "GET", "/v1/applications/"+id, e.token, nil)
+	v = strconv.Itoa(int(cur["version"].(float64)))
+	if code, body := send("POST", "/v1/applications/"+id+"/archive", `{"version":`+v+`}`); code != 200 || !strings.Contains(body, `"archived_at":"`) {
+		t.Errorf("archive: %d %s", code, body)
+	}
+	if code, body := send("POST", "/v1/applications/"+id+"/archive", `{}`); code != 400 {
+		t.Errorf("archive without a version: %d %s", code, body)
+	}
+	if got := count("?archived=true"); got != 1 {
+		t.Errorf("archived list: %d", got)
+	}
+	_, cur = e.json(t, "GET", "/v1/applications/"+id, e.token, nil)
+	if code, body := send("DELETE", "/v1/applications/"+id+"?version="+strconv.Itoa(int(cur["version"].(float64))), ""); code != 200 {
+		t.Errorf("delete: %d %s", code, body)
 	}
 }

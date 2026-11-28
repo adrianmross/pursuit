@@ -300,24 +300,11 @@ func build() []byte {
 
 	add("/v1/companies/{id}/favicon", "get", "Get a company favicon", false, x{"q": q("service"), "raw": "image/*"})
 
-	add("/v1/applications", "get", "List applications", false, x{"q": q("limit", "cursor", "sort", "q", "status", "status_not", "company", "company_id", "fit", "source", "tag", "stale", "archived", "fields"), "list": domain.Application{}, "cli": "pursuit apps list --status to_apply --fields id,company,title,status"})
 	add("/v1/applications/by-url", "get", "Find an application by URL. 404 when the page is not tracked", false, x{"q": q("url"), "out": domain.Application{}})
 	add("/v1/applications/capture", "post", "Capture a posting. Saves the posting the user is viewing; dedupes by URL and creates status to_apply. created is false when the URL was already tracked", true, x{"in": service.ApplicationInput{}, "out": service.CaptureResult{}})
-	add("/v1/applications", "post", "Create an application", true, x{"in": service.ApplicationInput{}, "out": domain.Application{}, "status": 201, "cli": "pursuit apps create --company Example --title Engineer --status to_apply"})
-	add("/v1/applications/{id}", "get", "Get an application", false, x{"q": q("fields"), "out": domain.Application{}, "cli": "pursuit apps get APP_ID"})
-	add("/v1/applications/{id}", "patch", "Update an application. status changes obey the approval rule. tracked_by links it to another application at the same company. stage_plan {labels: {stage: name}, off: [stage]} renames this application's round stages (prepared through final) and skips some; the statuses underneath do not change, and {} resets it", true, x{"in": service.ApplicationPatch{}, "out": domain.Application{}, "cli": "pursuit apps update APP_ID --next-step 'Schedule call'"})
-	add("/v1/applications/{id}", "delete", "Delete an application", true, x{"q": q("version"), "out": domain.Deleted{}, "cli": "pursuit apps delete APP_ID"})
-	add("/v1/applications/{id}/transition", "post", "Change status. A stage replaces the status and clears any outcome; waiting, needs_input, failed, rejected, withdrawn and ghosted are outcomes that keep the stage. approved requires the approve scope. submitting requires a stored approval", true, x{"in": service.TransitionInput{}, "out": domain.Application{}, "cli": "pursuit apps transition APP_ID --status interviewing"})
-	add("/v1/applications/{id}/archive", "post", "Archive an application. body.version is required", true, x{"in": VersionInput{}, "out": domain.Application{}, "cli": "pursuit apps archive APP_ID"})
-	add("/v1/applications/{id}/unarchive", "post", "Unarchive an application. body.version is required", true, x{"in": VersionInput{}, "out": domain.Application{}, "cli": "pursuit apps unarchive APP_ID"})
-	add("/v1/applications/{id}/events", "get", "List an application's events", false, x{"q": q("limit", "cursor", "sort", "fields"), "list": domain.Event{}, "cli": "pursuit events --application APP_ID"})
-	add("/v1/applications/{id}/events", "post", "Add an event. kind is email_received, interview_scheduled, or note", true, x{"in": service.EventInput{}, "out": domain.Event{}, "status": 201, "cli": "pursuit events add APP_ID --kind note --body 'Recruiter replied'"})
 
 	// The /interviews aliases stay callable and in the document, but out of /reference.
 
-	add("/v1/applications/{id}/tags", "post", "Attach a tag. By name or tag_id", true, x{"in": service.AttachTagInput{}, "out": domain.Application{}, "cli": "pursuit apps tag add APP_ID --name remote"})
-	add("/v1/applications/{id}/tags/{tagID}", "delete", "Detach a tag", true, x{"out": domain.Application{}, "cli": "pursuit apps tag remove APP_ID TAG_ID"})
-	add("/v1/applications/{id}/fields/{fieldID}", "post", "Set a custom field value", true, x{"in": service.SetFieldValueInput{}, "out": domain.Application{}, "cli": "pursuit apps set-field APP_ID FIELD_ID --value 'Remote OK'"})
 	add("/v1/applications/{id}/prepare", "post", "Prepare an application. Pull questions, draft answers, and stop at awaiting_review or needs_input", true, x{"q": q("worker"), "out": service.PrepareResult{}, "cli": "pursuit apply APP_ID --prepare"})
 	add("/v1/applications/{id}/enqueue", "post", "Enqueue work. kind is prepare or submit", true, x{"in": EnqueueInput{}, "out": service.WorkView{}, "cli": "pursuit apply APP_ID --async"})
 	add("/v1/applications/{id}/artifacts", "get", "List artifacts. Metadata only. without limit it returns all", false, x{"q": q("limit", "cursor"), "list": service.ArtifactView{}, "cli": "pursuit artifacts list APP_ID"})
@@ -488,16 +475,6 @@ var queryParams = map[string]any{
 	"q":                     param("q", "Text search.", x{"type": "string"}),
 	"fields":                param("fields", "Comma-separated fields to return, such as `id,company,title`.", x{"type": "string"}),
 	"kind":                  param("kind", "`resume_pdf` or `cover_letter`.", x{"type": "string", "enum": []string{"resume_pdf", "cover_letter"}}),
-	"version":               param("version", "The record's current version. `If-Match` works too.", x{"type": "integer"}),
-	"status":                param("status", "Comma-separated statuses or outcomes to include. Repeatable.", x{"type": "string"}),
-	"status_not":            param("status_not", "Comma-separated statuses or outcomes to exclude. Repeatable.", x{"type": "string"}),
-	"company":               param("company", "Company name.", x{"type": "string"}),
-	"company_id":            param("company_id", "Company ID.", x{"type": "string"}),
-	"fit":                   param("fit", "strong, reach, or maybe.", x{"type": "string"}),
-	"source":                param("source", "greenhouse, ashby, lever, workday, company_site, or other.", x{"type": "string"}),
-	"tag":                   param("tag", "Tag name.", x{"type": "string"}),
-	"stale":                 param("stale", "Only postings the link checker marked closed.", x{"type": "boolean"}),
-	"archived":              param("archived", "List archived applications instead of the default view.", x{"type": "boolean"}),
 	"url":                   param("url", "The posting URL.", x{"type": "string"}),
 	"service":               param("service", "Set to use the favicon service instead of fetching the site.", x{"type": "string"}),
 	"worker":                param("worker", "Worker ID recorded on the prepare.", x{"type": "string"}),
