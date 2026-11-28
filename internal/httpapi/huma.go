@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"reflect"
 	"strconv"
 	"strings"
 	"sync"
@@ -24,13 +25,22 @@ import (
 // the rest of http.go is being moved here one resource at a time.
 func (s *Server) registerAPI(mux *http.ServeMux) {
 	// Document serves both kinds of route, so Huma's own /openapi.json is off.
-	s.api = humax.New(mux, "Pursuit", version.Version, func(c *huma.Config) { c.OpenAPIPath = "" })
+	s.api = humax.New(mux, "Pursuit", version.Version, func(c *huma.Config) {
+		c.OpenAPIPath = ""
+		// The API calls an interview a round; the Go types keep the older name.
+		c.Components.Schemas = huma.NewMapRegistry("#/components/schemas/", func(t reflect.Type, hint string) string {
+			return strings.Replace(huma.DefaultSchemaNamer(t, hint), "Interview", "Round", 1)
+		})
+	})
 	s.registerTags()
 	s.registerFields()
 	s.registerWebhooks()
 	s.registerStanding()
 	s.registerCompanies()
 	s.registerRoles()
+	s.registerRounds()
+	s.registerTasks()
+	s.registerNotes()
 }
 
 // The inputs most operations share: a JSON body, a record named in the path,
@@ -101,10 +111,16 @@ type SliceIn struct {
 	Cursor string `query:"cursor" doc:"page.next_cursor from the previous page, unchanged."`
 }
 
+// idSliceIn lists what one record holds, such as an application's rounds.
+type idSliceIn struct {
+	SliceIn
+	ID string `path:"id"`
+}
+
 // pageSlice is the page of rows that in asks for.
 // ponytail: httpx.PageSlice's paging, repeated; move both onto one function
 // in appkit's paging when another app needs it.
-func pageSlice[T any](in *SliceIn, rows []T, err error) (domain.Page[T], error) {
+func pageSlice[T any](in SliceIn, rows []T, err error) (domain.Page[T], error) {
 	if err != nil {
 		return domain.Page[T]{}, err
 	}
@@ -214,7 +230,7 @@ func (s *Server) registerWebhooks() {
 	humax.Get(s.api, spec.Operation("GET", "/v1/webhooks", "List webhooks. Without limit it returns all", spec.Op{CLI: "pursuit webhooks list"}), nil,
 		func(ctx context.Context, in *SliceIn) (domain.Page[service.WebhookView], error) {
 			rows, err := s.Svc.ListWebhooks(ctx)
-			return pageSlice(in, rows, err)
+			return pageSlice(*in, rows, err)
 		})
 	humax.Mutate(s.api, s.Svc.DB, spec.Operation("POST", "/v1/webhooks", "Register a webhook. Every new event is posted to url; see Webhooks below for the payload", spec.Op{Status: 201, CLI: "pursuit webhooks add https://example.com/hook"}), nil,
 		func(ctx context.Context, in *bodyIn[WebhookInput]) (service.WebhookView, error) {
@@ -236,7 +252,7 @@ func (s *Server) registerStanding() {
 	humax.Get(s.api, spec.Operation("GET", "/v1/standing", "List standing answers. Without limit it returns all", spec.Op{CLI: "pursuit standing list"}), nil,
 		func(ctx context.Context, in *SliceIn) (domain.Page[sqlstore.StandingAnswer], error) {
 			rows, err := s.Svc.ListStanding(ctx)
-			return pageSlice(in, rows, err)
+			return pageSlice(*in, rows, err)
 		})
 	humax.Mutate(s.api, s.Svc.DB, spec.Operation("POST", "/v1/standing", "Set a standing answer. Profile values also load from PURSUIT_PROFILE", spec.Op{CLI: "pursuit standing set --key work_authorization --value 'US citizen'"}), nil,
 		func(ctx context.Context, in *bodyIn[StandingInput]) (sqlstore.StandingAnswer, error) {
@@ -304,6 +320,87 @@ func (s *Server) registerRoles() {
 			return s.Svc.UpdateRole(ctx, in.ID, in.Body)
 		})
 	s.versionedDelete(spec.Operation("DELETE", "/v1/roles/{id}", "Delete a role", spec.Op{CLI: "pursuit roles delete ROLE_ID"}), s.Svc.DeleteRole)
+}
+
+func (s *Server) registerRounds() {
+	// /interviews is the older name of /rounds: the same operations, kept out
+	// of the reference.
+	for _, old := range []bool{false, true} {
+		list, one := "/v1/applications/{id}/rounds", "/v1/rounds/{id}"
+		op := func(method, path, text, alias string, o spec.Op) huma.Operation {
+			if !old {
+				return spec.Operation(method, path, text, o)
+			}
+			title, _, _ := strings.Cut(text, ".")
+			d := spec.Operation(method, strings.Replace(path, "/rounds", "/interviews", 1), title+". Deprecated alias of "+method+" "+path, spec.Op{Status: o.Status, ID: alias})
+			d.Deprecated, d.Extensions = true, map[string]any{"x-internal": true}
+			return d
+		}
+		humax.Get(s.api, op("GET", list, "List rounds. Without limit it returns all", "listInterviews", spec.Op{CLI: "pursuit rounds list APP_ID"}), domain.InterviewFields,
+			func(ctx context.Context, in *idSliceIn) (domain.Page[domain.Interview], error) {
+				rows, err := s.Svc.ListInterviews(ctx, in.ID)
+				return pageSlice(in.SliceIn, rows, err)
+			})
+		humax.Mutate(s.api, s.Svc.DB, op("POST", list, "Add a round. stage is prepared, applied, screening, interviewing, or final (an offer has no rounds) and defaults to the current stage, or final from an offer. notes is the round's markdown document; prep is written as its ## Prep section", "addInterview", spec.Op{Status: 201, CLI: "pursuit rounds add APP_ID --kind 'System design' --when 2026-11-05"}), domain.InterviewFields,
+			func(ctx context.Context, in *idBodyIn[service.InterviewInput]) (domain.Interview, error) {
+				return s.Svc.AddInterview(ctx, in.ID, in.Body)
+			})
+		humax.Get(s.api, op("GET", one, "Get a round. notes is one markdown document (prep, transcript, questions). questions [{prompt, answer}] is parsed from it: a heading ending in ? is a question, the text under it until the next heading is the answer", "getInterview", spec.Op{}), domain.InterviewFields,
+			func(ctx context.Context, in *idIn) (domain.Interview, error) {
+				return s.Svc.GetInterview(ctx, in.ID)
+			})
+		humax.Mutate(s.api, s.Svc.DB, op("PATCH", one, "Update a round. notes replaces the whole document and requires body.version. These edit part of it and take version only as an optional check, applied in this order: prep sets the ## Prep section; set_question {prompt, answer} replaces that question's answer or adds it under ## Questions (a missing ? is added); append adds text at the end of the document, under a new ## Notes heading when it would otherwise extend the last question's answer. in_notes false folds the round to one line in the application's notes outline. done true/false marks it done", "updateInterview", spec.Op{CLI: "pursuit rounds done ROUND_ID --notes 'Went well'"}), domain.InterviewFields,
+			func(ctx context.Context, in *idBodyIn[service.InterviewPatch]) (domain.Interview, error) {
+				return s.Svc.UpdateInterview(ctx, in.ID, in.Body)
+			})
+		s.versionedDelete(op("DELETE", one, "Delete a round", "deleteInterview", spec.Op{CLI: "pursuit rounds delete ROUND_ID"}), s.Svc.DeleteInterview)
+	}
+}
+
+func (s *Server) registerTasks() {
+	humax.Get(s.api, spec.Operation("GET", "/v1/applications/{id}/tasks", "List tasks. An application's to-dos, the things waiting on you. without limit it returns all", spec.Op{CLI: "pursuit tasks list APP_ID"}), domain.TaskFields,
+		func(ctx context.Context, in *idSliceIn) (domain.Page[domain.Task], error) {
+			rows, err := s.Svc.ListTasks(ctx, in.ID)
+			return pageSlice(in.SliceIn, rows, err)
+		})
+	humax.Mutate(s.api, s.Svc.DB, spec.Operation("POST", "/v1/applications/{id}/tasks", "Add a task. title is required. stage is anytime (no stage), to_apply, prepared, applied, screening, interviewing, final, or offer and defaults to the current stage. round_id puts it on one round, which sets its stage. due_at is RFC3339 or YYYY-MM-DD", spec.Op{Status: 201, CLI: "pursuit tasks add APP_ID --title 'Send references' --due 2026-11-05"}), domain.TaskFields,
+		func(ctx context.Context, in *idBodyIn[service.TaskInput]) (domain.Task, error) {
+			return s.Svc.AddTask(ctx, in.ID, in.Body)
+		})
+	humax.Get(s.api, spec.Operation("GET", "/v1/tasks/{id}", "Get a task", spec.Op{}), domain.TaskFields,
+		func(ctx context.Context, in *idIn) (domain.Task, error) {
+			return s.Svc.GetTask(ctx, in.ID)
+		})
+	humax.Mutate(s.api, s.Svc.DB, spec.Operation("PATCH", "/v1/tasks/{id}", "Update a task. body.version is required. done true or false marks it done", spec.Op{CLI: "pursuit tasks done TASK_ID"}), domain.TaskFields,
+		func(ctx context.Context, in *idBodyIn[service.TaskPatch]) (domain.Task, error) {
+			return s.Svc.UpdateTask(ctx, in.ID, in.Body)
+		})
+	s.versionedDelete(spec.Operation("DELETE", "/v1/tasks/{id}", "Delete a task", spec.Op{CLI: "pursuit tasks delete TASK_ID"}), s.Svc.DeleteTask)
+}
+
+func (s *Server) registerNotes() {
+	humax.Get(s.api, spec.Operation("GET", "/v1/applications/{id}/notes", "The application's compiled notes as one markdown document: its own notes, then each round with in_notes true under a ## Kind · Stage · date heading (the round's headings move one level down). Returns {application_id, markdown, rounds, left_out}", spec.Op{CLI: "pursuit apps notes APP_ID"}), nil,
+		func(ctx context.Context, in *idIn) (map[string]any, error) {
+			return s.Svc.CompiledNotes(ctx, in.ID)
+		})
+	humax.Get(s.api, spec.Operation("GET", "/v1/applications/{id}/notes/files", "List an application's notes files: markdown files of their own beside its notes and its rounds' notes. Each returns questions parsed like a round's", spec.Op{}), domain.NoteFields,
+		func(ctx context.Context, in *idSliceIn) (domain.Page[domain.Note], error) {
+			rows, err := s.Svc.ListNotes(ctx, in.ID)
+			return pageSlice(in.SliceIn, rows, err)
+		})
+	humax.Mutate(s.api, s.Svc.DB, spec.Operation("POST", "/v1/applications/{id}/notes/files", "Add a notes file. name is required; body is markdown", spec.Op{Status: 201}), domain.NoteFields,
+		func(ctx context.Context, in *idBodyIn[service.NoteInput]) (domain.Note, error) {
+			return s.Svc.AddNote(ctx, in.ID, in.Body)
+		})
+	humax.Get(s.api, spec.Operation("GET", "/v1/notes/{id}", "Get a notes file", spec.Op{}), domain.NoteFields,
+		func(ctx context.Context, in *idIn) (domain.Note, error) {
+			return s.Svc.GetNote(ctx, in.ID)
+		})
+	humax.Mutate(s.api, s.Svc.DB, spec.Operation("PATCH", "/v1/notes/{id}", "Update a notes file. body replaces it and requires body.version; set_question {prompt, answer} and append edit part of it without one, as on a round; name renames it", spec.Op{}), domain.NoteFields,
+		func(ctx context.Context, in *idBodyIn[service.NotePatch]) (domain.Note, error) {
+			return s.Svc.UpdateNote(ctx, in.ID, in.Body)
+		})
+	s.versionedDelete(spec.Operation("DELETE", "/v1/notes/{id}", "Delete a notes file; version query or If-Match", spec.Op{}), s.Svc.DeleteNote)
 }
 
 // Document is the OpenAPI description served at /openapi.json: the routes

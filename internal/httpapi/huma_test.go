@@ -178,3 +178,74 @@ func TestVersionedRecordsAreTypedOperations(t *testing.T) {
 		t.Errorf("delete by version: %d %s", code, body)
 	}
 }
+
+// TestRoundsTasksAndNotesAreTypedOperations covers what hangs off an
+// application: lists by offset, partial edits, and the /interviews alias.
+func TestRoundsTasksAndNotesAreTypedOperations(t *testing.T) {
+	e := newEnv(t)
+	send := func(method, path, body string) (int, string) {
+		t.Helper()
+		code, b, _ := e.do(t, method, path, e.token, []byte(body), nil)
+		return code, strings.TrimSpace(string(b))
+	}
+	code, app := e.json(t, "POST", "/v1/applications", e.token, map[string]any{"company": "Example", "title": "Engineer", "status": "screening"})
+	if code != 201 {
+		t.Fatalf("application: %d %v", code, app)
+	}
+	base := "/v1/applications/" + app["id"].(string)
+
+	code, round := e.json(t, "POST", base+"/rounds", e.token, map[string]any{})
+	if code != 201 || round["stage"] != "screening" {
+		t.Fatalf("round from an empty body: %d %v", code, round)
+	}
+	rid := round["id"].(string)
+	if code, body := send("PATCH", "/v1/rounds/"+rid, `{"set_question":{"prompt":"Why us","answer":"The work"}}`); code != 200 || !strings.Contains(body, `"prompt":"Why us?"`) {
+		t.Errorf("set_question without a version: %d %s", code, body)
+	}
+	if code, body := send("PATCH", "/v1/rounds/"+rid, `{"notes":"replaced"}`); code != 400 {
+		t.Errorf("notes without a version: %d %s", code, body)
+	}
+	if code, body := send("PATCH", "/v1/rounds/"+rid, `{"done":true,"set_question":null,"kind":null}`); code != 200 || !strings.Contains(body, `"done_at":"`) {
+		t.Errorf("patch with explicit nulls: %d %s", code, body)
+	}
+	if code, list := e.json(t, "GET", base+"/interviews?fields=id", e.token, nil); code != 200 || len(list["data"].([]any)) != 1 {
+		t.Errorf("alias list: %d %v", code, list)
+	}
+	if code, got := e.json(t, "GET", "/v1/interviews/"+rid, e.token, nil); code != 200 || got["id"] != rid {
+		t.Errorf("alias get: %d %v", code, got)
+	}
+
+	if code, body := send("POST", base+"/tasks", `{"notes":"no title"}`); code != 400 {
+		t.Errorf("task without a title: %d %s", code, body)
+	}
+	for _, title := range []string{"one", "two", "three"} {
+		if code, body := send("POST", base+"/tasks", `{"title":"`+title+`"}`); code != 201 {
+			t.Fatalf("task: %d %s", code, body)
+		}
+	}
+	code, tasks := e.json(t, "GET", base+"/tasks?limit=2", e.token, nil)
+	if code != 200 || len(tasks["data"].([]any)) != 2 || tasks["page"].(map[string]any)["total"] != float64(3) {
+		t.Fatalf("tasks page: %d %v", code, tasks)
+	}
+	tid := tasks["data"].([]any)[0].(map[string]any)["id"].(string)
+	if code, body := send("PATCH", "/v1/tasks/"+tid, `{"version":1,"done":true}`); code != 200 || !strings.Contains(body, `"done_at":"`) {
+		t.Errorf("task done: %d %s", code, body)
+	}
+	if code, body := send("DELETE", "/v1/tasks/"+tid+"?version=2", ""); code != 200 {
+		t.Errorf("delete task: %d %s", code, body)
+	}
+
+	code, note := e.json(t, "POST", base+"/notes/files", e.token, map[string]any{"name": "Salary research"})
+	if code != 201 {
+		t.Fatalf("notes file: %d %v", code, note)
+	}
+	if code, body := send("PATCH", "/v1/notes/"+note["id"].(string), `{"append":"more"}`); code != 200 || !strings.Contains(body, "more") {
+		t.Errorf("append to a notes file: %d %s", code, body)
+	}
+	if code, files := e.json(t, "GET", base+"/notes/files", e.token, nil); code != 200 || len(files["data"].([]any)) != 1 {
+		t.Errorf("notes files: %d %v", code, files)
+	}
+	if code, compiled := e.json(t, "GET", base+"/notes", e.token, nil); code != 200 || compiled["application_id"] != app["id"] {
+		t.Errorf("compiled notes: %d %v", code, compiled)
+	}
+}

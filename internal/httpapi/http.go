@@ -134,29 +134,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /v1/applications/{id}/tags", s.attachTag)
 	mux.HandleFunc("DELETE /v1/applications/{id}/tags/{tagID}", s.detachTag)
 	mux.HandleFunc("POST /v1/applications/{id}/fields/{fieldID}", s.setFieldValue)
-	mux.HandleFunc("GET /v1/applications/{id}/interviews", s.listInterviews)
-	mux.HandleFunc("POST /v1/applications/{id}/interviews", s.addInterview)
-	mux.HandleFunc("GET /v1/interviews/{id}", s.getInterview)
-	mux.HandleFunc("PATCH /v1/interviews/{id}", s.updateInterview)
-	mux.HandleFunc("DELETE /v1/interviews/{id}", s.deleteInterview)
 	// Rounds are the product's name for interviews; /interviews stays as an alias.
-	mux.HandleFunc("GET /v1/applications/{id}/rounds", s.listInterviews)
-	mux.HandleFunc("POST /v1/applications/{id}/rounds", s.addInterview)
-	mux.HandleFunc("GET /v1/rounds/{id}", s.getInterview)
-	mux.HandleFunc("PATCH /v1/rounds/{id}", s.updateInterview)
-	mux.HandleFunc("DELETE /v1/rounds/{id}", s.deleteInterview)
 	mux.HandleFunc("GET /v1/questions", s.listRoundQuestions)
-	mux.HandleFunc("GET /v1/applications/{id}/notes", s.compiledNotes)
-	mux.HandleFunc("GET /v1/applications/{id}/notes/files", s.listNotes)
-	mux.HandleFunc("POST /v1/applications/{id}/notes/files", s.addNote)
-	mux.HandleFunc("GET /v1/notes/{id}", s.getNote)
-	mux.HandleFunc("PATCH /v1/notes/{id}", s.updateNote)
-	mux.HandleFunc("DELETE /v1/notes/{id}", s.deleteNote)
-	mux.HandleFunc("GET /v1/applications/{id}/tasks", s.listTasks)
-	mux.HandleFunc("POST /v1/applications/{id}/tasks", s.addTask)
-	mux.HandleFunc("GET /v1/tasks/{id}", s.getTask)
-	mux.HandleFunc("PATCH /v1/tasks/{id}", s.updateTask)
-	mux.HandleFunc("DELETE /v1/tasks/{id}", s.deleteTask)
 	mux.HandleFunc("POST /v1/applications/{id}/prepare", s.prepare)
 	mux.HandleFunc("POST /v1/applications/{id}/enqueue", s.enqueue)
 	mux.HandleFunc("GET /v1/applications/{id}/artifacts", s.listArtifacts)
@@ -735,136 +714,10 @@ func faviconHost(website string) string {
 	return u.Host
 }
 
-func (s *Server) listInterviews(w http.ResponseWriter, r *http.Request) {
-	httpx.PageSlice(w, r, domain.InterviewFields, func(ctx context.Context) ([]domain.Interview, error) {
-		return s.Svc.ListInterviews(ctx, r.PathValue("id"))
-	})
-}
-
-func (s *Server) compiledNotes(w http.ResponseWriter, r *http.Request) {
-	s.getOne(w, r, nil, func(ctx context.Context, id string) (any, error) {
-		return s.Svc.CompiledNotes(ctx, id)
-	})
-}
-
 func (s *Server) listRoundQuestions(w http.ResponseWriter, r *http.Request) {
 	httpx.PageSlice(w, r, domain.BankQuestionFields, func(ctx context.Context) ([]domain.BankQuestion, error) {
 		return s.Svc.ListRoundQuestions(ctx, r.URL.Query().Get("q"))
 	}, "q")
-}
-
-func (s *Server) listNotes(w http.ResponseWriter, r *http.Request) {
-	httpx.PageSlice(w, r, domain.NoteFields, func(ctx context.Context) ([]domain.Note, error) {
-		return s.Svc.ListNotes(ctx, r.PathValue("id"))
-	})
-}
-
-func (s *Server) addNote(w http.ResponseWriter, r *http.Request) {
-	id := r.PathValue("id")
-	s.jsonMut(w, r, 201, domain.NoteFields, func(ctx context.Context, body []byte) (any, error) {
-		var in service.NoteInput
-		if err := decode(body, &in); err != nil {
-			return nil, err
-		}
-		return s.Svc.AddNote(ctx, id, in)
-	})
-}
-
-func (s *Server) getNote(w http.ResponseWriter, r *http.Request) {
-	s.getOne(w, r, domain.NoteFields, func(ctx context.Context, id string) (any, error) {
-		return s.Svc.GetNote(ctx, id)
-	})
-}
-
-func (s *Server) updateNote(w http.ResponseWriter, r *http.Request) {
-	id := r.PathValue("id")
-	s.jsonMut(w, r, 200, domain.NoteFields, func(ctx context.Context, body []byte) (any, error) {
-		var in service.NotePatch
-		if err := decode(body, &in); err != nil {
-			return nil, err
-		}
-		return s.Svc.UpdateNote(ctx, id, in)
-	})
-}
-
-func (s *Server) deleteNote(w http.ResponseWriter, r *http.Request) {
-	s.deleteOne(w, r, func(ctx context.Context, id string, version int) (any, error) {
-		return s.Svc.DeleteNote(ctx, id, version)
-	})
-}
-
-func (s *Server) addInterview(w http.ResponseWriter, r *http.Request) {
-	id := r.PathValue("id")
-	s.jsonMut(w, r, 201, domain.InterviewFields, func(ctx context.Context, body []byte) (any, error) {
-		var in service.InterviewInput
-		if err := decode(body, &in); err != nil {
-			return nil, err
-		}
-		return s.Svc.AddInterview(ctx, id, in)
-	})
-}
-
-func (s *Server) getInterview(w http.ResponseWriter, r *http.Request) {
-	s.getOne(w, r, domain.InterviewFields, func(ctx context.Context, id string) (any, error) {
-		return s.Svc.GetInterview(ctx, id)
-	})
-}
-
-func (s *Server) updateInterview(w http.ResponseWriter, r *http.Request) {
-	id := r.PathValue("id")
-	s.jsonMut(w, r, 200, domain.InterviewFields, func(ctx context.Context, body []byte) (any, error) {
-		var in service.InterviewPatch
-		if err := decode(body, &in); err != nil {
-			return nil, err
-		}
-		return s.Svc.UpdateInterview(ctx, id, in)
-	})
-}
-
-func (s *Server) deleteInterview(w http.ResponseWriter, r *http.Request) {
-	s.deleteOne(w, r, func(ctx context.Context, id string, version int) (any, error) {
-		return s.Svc.DeleteInterview(ctx, id, version)
-	})
-}
-
-func (s *Server) listTasks(w http.ResponseWriter, r *http.Request) {
-	httpx.PageSlice(w, r, domain.TaskFields, func(ctx context.Context) ([]domain.Task, error) {
-		return s.Svc.ListTasks(ctx, r.PathValue("id"))
-	})
-}
-
-func (s *Server) addTask(w http.ResponseWriter, r *http.Request) {
-	id := r.PathValue("id")
-	s.jsonMut(w, r, 201, domain.TaskFields, func(ctx context.Context, body []byte) (any, error) {
-		var in service.TaskInput
-		if err := decode(body, &in); err != nil {
-			return nil, err
-		}
-		return s.Svc.AddTask(ctx, id, in)
-	})
-}
-
-func (s *Server) getTask(w http.ResponseWriter, r *http.Request) {
-	s.getOne(w, r, domain.TaskFields, func(ctx context.Context, id string) (any, error) {
-		return s.Svc.GetTask(ctx, id)
-	})
-}
-
-func (s *Server) updateTask(w http.ResponseWriter, r *http.Request) {
-	id := r.PathValue("id")
-	s.jsonMut(w, r, 200, domain.TaskFields, func(ctx context.Context, body []byte) (any, error) {
-		var in service.TaskPatch
-		if err := decode(body, &in); err != nil {
-			return nil, err
-		}
-		return s.Svc.UpdateTask(ctx, id, in)
-	})
-}
-
-func (s *Server) deleteTask(w http.ResponseWriter, r *http.Request) {
-	s.deleteOne(w, r, func(ctx context.Context, id string, version int) (any, error) {
-		return s.Svc.DeleteTask(ctx, id, version)
-	})
 }
 
 func (s *Server) profile(w http.ResponseWriter, r *http.Request) {
