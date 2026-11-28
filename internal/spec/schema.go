@@ -3,122 +3,52 @@ package spec
 import (
 	"encoding/json"
 	"reflect"
-	"strings"
-	"time"
 
-	"github.com/pursuit/pursuit/internal/service"
+	"github.com/danielgtaylor/huma/v2"
 )
 
-// schemas turns Go types into components.schemas, so the document follows
-// the structs the handlers actually encode and decode.
-type schemas map[string]any
+// schemas describes Go types with the registry the typed operations use, so
+// a type reads the same whichever kind of route answers with it.
+type schemas struct{ reg huma.Registry }
 
-// renamed are Go names that differ from what the product calls them.
-var renamed = map[string]string{
-	"Interview":      "Round",
-	"InterviewInput": "RoundInput",
-	"InterviewPatch": "RoundPatch",
-	"InterviewCount": "Progress",
-}
-
-var (
-	timeType = reflect.TypeOf(time.Time{})
-	rawType  = reflect.TypeOf(json.RawMessage(nil))
-	optType  = reflect.TypeOf(service.OptString{})
-)
-
-// of returns a schema for v's type. Response types list their always-present
-// fields as required; request types don't, since the service validates input.
+// of returns a reference to the schema of v's type, which must be named: the
+// registry files an unnamed one under an empty name. A request type lists no required fields: these
+// are the bodies of plain handlers, which leave that to the service.
 func (g schemas) of(v any, request bool) map[string]any {
-	return g.typ(reflect.TypeOf(v), request)
-}
-
-func (g schemas) typ(t reflect.Type, request bool) map[string]any {
-	switch t {
-	case timeType:
-		return map[string]any{"type": "string", "format": "date-time"}
-	case rawType:
-		return map[string]any{}
-	case optType:
-		return map[string]any{"type": []string{"string", "null"}}
+	t := reflect.TypeOf(v)
+	if t.Kind() == reflect.Struct && t.Name() == "" {
+		panic("spec: give " + t.String() + " a name")
 	}
-	switch t.Kind() {
-	case reflect.Pointer:
-		return nullable(g.typ(t.Elem(), request))
-	case reflect.String:
-		return map[string]any{"type": "string"}
-	case reflect.Bool:
-		return map[string]any{"type": "boolean"}
-	case reflect.Int, reflect.Int32, reflect.Int64:
-		return map[string]any{"type": "integer"}
-	case reflect.Float64:
-		return map[string]any{"type": "number"}
-	case reflect.Slice:
-		if t.Elem().Kind() == reflect.Uint8 {
-			return map[string]any{"type": "string", "contentEncoding": "base64"}
-		}
-		return map[string]any{"type": "array", "items": g.typ(t.Elem(), request)}
-	case reflect.Map:
-		m := map[string]any{"type": "object", "additionalProperties": g.typ(t.Elem(), request)}
-		if !request {
-			m["type"] = []string{"object", "null"} // a nil map encodes as null
-		}
-		return m
-	case reflect.Struct:
-		name := t.Name()
-		if r, ok := renamed[name]; ok {
-			name = r
-		}
-		if name == "" {
-			return g.object(t, request)
-		}
-		if _, ok := g[name]; !ok {
-			g[name] = nil // reserve the name before recursing
-			g[name] = g.object(t, request)
-		}
-		return map[string]any{"$ref": "#/components/schemas/" + name}
+	s := g.reg.Schema(t, true, "")
+	if request {
+		g.optional(s, map[*huma.Schema]bool{})
 	}
-	return map[string]any{}
-}
-
-func (g schemas) object(t reflect.Type, request bool) map[string]any {
-	props := map[string]any{}
-	var required []string
-	for i := 0; i < t.NumField(); i++ {
-		f := t.Field(i)
-		if !f.IsExported() {
-			continue
-		}
-		name, opts, _ := strings.Cut(f.Tag.Get("json"), ",")
-		if name == "-" {
-			continue
-		}
-		if name == "" {
-			name = f.Name
-		}
-		props[name] = g.typ(f.Type, request)
-		if !request && !strings.Contains(opts, "omitempty") {
-			required = append(required, name)
-		}
+	b, err := json.Marshal(s)
+	if err != nil {
+		panic(err)
 	}
-	out := map[string]any{"type": "object", "properties": props}
-	if len(required) > 0 {
-		out["required"] = required
+	var out map[string]any
+	if err := json.Unmarshal(b, &out); err != nil {
+		panic(err)
 	}
 	return out
 }
 
-func nullable(s map[string]any) map[string]any {
-	if t, ok := s["type"].(string); ok {
-		out := map[string]any{}
-		for k, v := range s {
-			out[k] = v
-		}
-		out["type"] = []string{t, "null"}
-		return out
+// optional clears the required lists of s and of every schema it holds.
+func (g schemas) optional(s *huma.Schema, seen map[*huma.Schema]bool) {
+	if s == nil {
+		return
 	}
-	if len(s) == 0 {
-		return s
+	if s.Ref != "" {
+		s = g.reg.SchemaFromRef(s.Ref)
 	}
-	return map[string]any{"anyOf": []any{s, map[string]any{"type": "null"}}}
+	if s == nil || seen[s] {
+		return
+	}
+	seen[s] = true
+	s.Required = nil
+	g.optional(s.Items, seen)
+	for _, p := range s.Properties {
+		g.optional(p, seen)
+	}
 }
