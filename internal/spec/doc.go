@@ -300,29 +300,11 @@ func build() []byte {
 
 	add("/v1/companies/{id}/favicon", "get", "Get a company favicon", false, x{"q": q("service"), "raw": "image/*"})
 
-	add("/v1/applications/by-url", "get", "Find an application by URL. 404 when the page is not tracked", false, x{"q": q("url"), "out": domain.Application{}})
-	add("/v1/applications/capture", "post", "Capture a posting. Saves the posting the user is viewing; dedupes by URL and creates status to_apply. created is false when the URL was already tracked", true, x{"in": service.ApplicationInput{}, "out": service.CaptureResult{}})
-
 	// The /interviews aliases stay callable and in the document, but out of /reference.
 
-	add("/v1/applications/{id}/prepare", "post", "Prepare an application. Pull questions, draft answers, and stop at awaiting_review or needs_input", true, x{"q": q("worker"), "out": service.PrepareResult{}, "cli": "pursuit apply APP_ID --prepare"})
-	add("/v1/applications/{id}/enqueue", "post", "Enqueue work. kind is prepare or submit", true, x{"in": EnqueueInput{}, "out": service.WorkView{}, "cli": "pursuit apply APP_ID --async"})
-	add("/v1/applications/{id}/artifacts", "get", "List artifacts. Metadata only. without limit it returns all", false, x{"q": q("limit", "cursor"), "list": service.ArtifactView{}, "cli": "pursuit artifacts list APP_ID"})
 	add("/v1/applications/{id}/artifacts", "post", "Attach an artifact. kind is resume_pdf, cover_letter, answers_json, form_snapshot, or confirmation. send multipart (kind, file) or JSON with a text body", true, x{"in": upload, "out": service.ArtifactView{}, "status": 201, "cli": "pursuit artifacts add APP_ID --kind resume_pdf --file tailored.pdf"})
-	add("/v1/applications/{id}/questions", "get", "List questions. Form questions and their answers. without limit it returns all", false, x{"q": q("limit", "cursor"), "list": service.QuestionView{}})
-	add("/v1/applications/{id}/check-link", "post", "Check the posting", true, x{"out": service.LinkCheckView{}, "cli": "pursuit check-links APP_ID"})
-	add("/v1/approvals", "post", "Approve applications. Requires the approve scope, marks awaiting_review as approved, and enqueues submit. it does not submit a form", true, x{"in": DecisionInput{}, "out": []domain.Application{}, "cli": "pursuit approve APP_ID"})
-	add("/v1/approvals/reject", "post", "Reject applications. Declines prepared work and requires the approve scope. the application keeps its awaiting_review stage with outcome withdrawn and nothing is submitted", true, x{"in": DecisionInput{}, "out": []domain.Application{}, "cli": "pursuit reject APP_ID"})
-	add("/v1/apply", "post", "Apply in bulk. Prepare every matching application now, or enqueue them with async", true, x{"in": ApplyInput{}, "out": service.BatchResult{}, "cli": "pursuit apply --batch status=to_apply --async"})
 	add("/v1/batch", "post", "Run a batch. Up to 100 API requests in order as the caller. scopes apply per item, X-Dry-Run applies to every item, items are not atomic, and stop_on_error ends results at the first failure. Idempotency-Key goes on each item, not the batch", true, x{"in": BatchInput{}, "out": BatchOutput{}, "cli": "pursuit batch requests.json"})
-	add("/v1/queue/claim", "post", "Claim work. Leases the next work item. work is null when the queue is empty. replicas use FOR UPDATE SKIP LOCKED on Postgres", true, x{"in": WorkerInput{}, "out": service.ClaimResult{}, "cli": "pursuit queue claim --worker agent-1"})
-	add("/v1/queue/{id}/heartbeat", "post", "Heartbeat. Extend a lease before its 2 minutes run out", true, x{"in": WorkerInput{}, "out": service.WorkView{}, "cli": "pursuit queue heartbeat WORK_ID --worker agent-1"})
-	add("/v1/queue/{id}/complete", "post", "Complete work. Finish leased work and set the resulting status: awaiting_review, needs_input, submitted, or failed", true, x{"in": CompleteInput{}, "out": domain.Application{}, "cli": "pursuit queue complete WORK_ID --worker agent-1 --status awaiting_review"})
 	add("/v1/documents", "post", "Upload a document as multipart (kind, label, file) or JSON text {kind, filename, content_type, label, body}. the first base_resume and the first cover_letter become primary: the main ones prepare attaches. stored in the S3 bucket when the server has one (storage: s3), else in the database", true, x{"in": upload, "out": service.DocumentView{}, "status": 201, "cli": "pursuit documents add --kind base_resume --file resume.pdf"})
-	add("/v1/applications/{id}/documents", "post", "Use one of your documents as this application's résumé or cover letter. body {document_id}. copies it as a resume_pdf or cover_letter artifact (source_document_id says which); the newest of a kind is the one sent. the main document is free; another version needs the tailored_documents feature", true, x{"in": struct {
-		DocumentID string `json:"document_id"`
-	}{}, "out": service.ArtifactView{}, "status": 201})
-	add("/v1/applications/{id}/compare", "get", "Kind=resume_pdf|cover_letter: the application's file next to your main document, as plain text extracted from PDF, Word or text: {default, current: {title, text, source: default|version|upload}, same}. needs tailored_documents", false, x{"q": q("kind"), "out": service.Comparison{}})
 	add("/v1/cron/links", "get", "Run the daily link check. For Vercel Cron. requires Authorization Bearer CRON_SECRET, not a Pursuit token", false, x{"x-internal": true, "out": service.CheckReport{}})
 	add("/v1/events", "get", "List events. after plus wait_ms long-polls for the next event", false, x{"q": q("limit", "cursor", "sort", "application_id", "after", "wait_ms", "fields"), "list": domain.Event{}, "cli": "pursuit events --follow --timeout 25s"})
 	add("/v1/audit", "get", "List audit entries. Includes actor_name and metadata. q searches summary, action, entity, actor, and metadata. sort=created_at for oldest first", false, x{"q": q("limit", "cursor", "sort", "q", "since", "until", "actor", "action", "entity_type", "entity_id", "fields"), "list": domain.Audit{}, "cli": "pursuit audit list --entity-id APP_ID --sort created_at"})
@@ -474,10 +456,7 @@ var queryParams = map[string]any{
 	"sort":                  param("sort", "A field name, with an optional leading `-` for descending.", x{"type": "string"}),
 	"q":                     param("q", "Text search.", x{"type": "string"}),
 	"fields":                param("fields", "Comma-separated fields to return, such as `id,company,title`.", x{"type": "string"}),
-	"kind":                  param("kind", "`resume_pdf` or `cover_letter`.", x{"type": "string", "enum": []string{"resume_pdf", "cover_letter"}}),
-	"url":                   param("url", "The posting URL.", x{"type": "string"}),
 	"service":               param("service", "Set to use the favicon service instead of fetching the site.", x{"type": "string"}),
-	"worker":                param("worker", "Worker ID recorded on the prepare.", x{"type": "string"}),
 	"application_id":        param("application_id", "Only this application's events.", x{"type": "string"}),
 	"after":                 param("after", "Event ID to start after.", x{"type": "string"}),
 	"wait_ms":               param("wait_ms", "Wait up to this long for a new event, 0 to 60000.", x{"type": "integer", "minimum": 0, "maximum": 60000}),

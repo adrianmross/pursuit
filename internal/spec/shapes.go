@@ -24,28 +24,6 @@ type (
 // Bodies the handlers in internal/httpapi declare inline. They mirror those
 // anonymous structs and maps field for field; keep them in step.
 
-type VersionInput struct {
-	Version int `json:"version"`
-}
-
-type EnqueueInput struct {
-	Kind string `json:"kind"`
-}
-
-type DecisionInput struct {
-	IDs  []string `json:"ids"`
-	Note string   `json:"note"`
-}
-
-type ApplyInput struct {
-	Prepare bool   `json:"prepare"`
-	Async   bool   `json:"async"`
-	Status  string `json:"status"`
-	Company string `json:"company"`
-	Stale   bool   `json:"stale"`
-	Q       string `json:"q"`
-}
-
 type BatchInput struct {
 	Requests []struct {
 		Method         string          `json:"method"`
@@ -62,16 +40,6 @@ type BatchOutput struct {
 		Body   json.RawMessage `json:"body,omitempty"`
 	} `json:"results"`
 	Failed int `json:"failed"`
-}
-
-type WorkerInput struct {
-	Worker string `json:"worker"`
-}
-
-type CompleteInput struct {
-	Worker string `json:"worker"`
-	Status string `json:"status"`
-	Note   string `json:"note"`
 }
 
 type UploadInput struct {
@@ -144,4 +112,8 @@ type PasskeyInput struct {
 // WebAuthnOptions is the {publicKey} options object, passed through to the browser.
 type WebAuthnOptions struct {
 	PublicKey json.RawMessage `json:"publicKey"`
+}
+
+type VersionInput struct {
+	Version int `json:"version"`
 }

@@ -19,10 +19,10 @@ import (
 var webhookClient = &http.Client{Timeout: 15 * time.Second}
 
 const (
-	leaseTTL     = 2 * time.Minute
-	maxArtifact  = 5 << 20
-	workPrepare  = "prepare"
-	workSubmit   = "submit"
+	leaseTTL    = 2 * time.Minute
+	maxArtifact = 5 << 20
+	workPrepare = "prepare"
+	workSubmit  = "submit"
 )
 
 func (s *Service) ensureDefaultCaps(ctx context.Context, userID string) error {
@@ -169,17 +169,19 @@ func (s *Service) ListCaps(ctx context.Context) ([]sqlstore.CompanyCap, error) {
 }
 
 type WorkView struct {
-	ID            string `json:"id"`
-	ApplicationID string `json:"application_id"`
-	Kind          string `json:"kind"`
-	State         string `json:"state"`
-	LeaseOwner    string `json:"lease_owner"`
-	LeaseUntil    string `json:"lease_until"`
-	Attempts      int    `json:"attempts"`
+	// A claim from an empty queue answers work: null, so the schema allows it.
+	_             struct{} `nullable:"true"`
+	ID            string   `json:"id"`
+	ApplicationID string   `json:"application_id"`
+	Kind          string   `json:"kind"`
+	State         string   `json:"state"`
+	LeaseOwner    string   `json:"lease_owner"`
+	LeaseUntil    string   `json:"lease_until"`
+	Attempts      int      `json:"attempts"`
 }
 
 type ClaimResult struct {
-	Work        *WorkView          `json:"work"`
+	Work        *WorkView           `json:"work"`
 	Application *domain.Application `json:"application,omitempty"`
 }
 

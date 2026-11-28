@@ -52,6 +52,7 @@ func (s *Server) registerAPI(mux *http.ServeMux) {
 	s.registerLinks()
 	s.registerDocuments()
 	s.registerApplications()
+	s.registerPipeline()
 }
 
 // The inputs most operations share: a JSON body, a record named in the path,
@@ -715,6 +716,139 @@ func (s *Server) registerApplications() {
 			Body    service.SetFieldValueInput
 		}) (domain.Application, error) {
 			return s.Svc.SetFieldValue(ctx, in.ID, in.FieldID, in.Body)
+		})
+}
+
+// The bodies of the pipeline routes.
+type (
+	EnqueueInput struct {
+		Kind string `json:"kind" required:"false" doc:"prepare (the default) or submit."`
+	}
+	DecisionInput struct {
+		IDs  []string `json:"ids" minItems:"1" doc:"The applications to decide."`
+		Note string   `json:"note" required:"false"`
+	}
+	ApplyInput struct {
+		Prepare bool   `json:"prepare" required:"false" doc:"Prepare each match now. Not with async."`
+		Async   bool   `json:"async" required:"false" doc:"Enqueue each match; the default."`
+		Status  string `json:"status" required:"false"`
+		Company string `json:"company" required:"false"`
+		Stale   bool   `json:"stale" required:"false"`
+		Q       string `json:"q" required:"false"`
+	}
+	WorkerInput struct {
+		Worker string `json:"worker" minLength:"1" doc:"The name the lease is held under."`
+	}
+	CompleteInput struct {
+		Worker string `json:"worker" minLength:"1"`
+		Status string `json:"status" minLength:"1"`
+		Note   string `json:"note" required:"false"`
+	}
+	UseDocumentInput struct {
+		DocumentID string `json:"document_id" minLength:"1" doc:"One of your documents; see GET /v1/documents."`
+	}
+)
+
+// registerPipeline adds what moves an application through applying:
+// capture, prepare, the work queue, approvals, and its files.
+func (s *Server) registerPipeline() {
+	type A = domain.Application
+	humax.Get(s.api, spec.Operation("GET", "/v1/applications/by-url", "Find an application by URL. 404 when the page is not tracked", spec.Op{}), nil,
+		func(ctx context.Context, in *struct {
+			humax.Fields
+			URL string `query:"url" doc:"The posting's address."`
+		}) (A, error) {
+			return s.Svc.ApplicationByPostingURL(ctx, in.URL)
+		})
+	humax.Mutate(s.api, s.Svc.DB, spec.Operation("POST", "/v1/applications/capture", "Capture a posting. Saves the posting the user is viewing; dedupes by URL and creates status to_apply. created is false when the URL was already tracked", spec.Op{}), nil,
+		func(ctx context.Context, in *bodyIn[service.ApplicationInput]) (service.CaptureResult, error) {
+			return s.Svc.CapturePosting(ctx, in.Body)
+		})
+	humax.Mutate(s.api, s.Svc.DB, spec.Operation("POST", "/v1/applications/{id}/prepare", "Prepare an application. Pull questions, draft answers, and stop at awaiting_review or needs_input", spec.Op{CLI: "pursuit apply APP_ID --prepare"}), nil,
+		func(ctx context.Context, in *struct {
+			humax.Write
+			ID     string `path:"id"`
+			Worker string `query:"worker" doc:"Who prepares it."`
+		}) (service.PrepareResult, error) {
+			return s.Svc.Prepare(ctx, in.ID, in.Worker)
+		})
+	humax.Mutate(s.api, s.Svc.DB, spec.Operation("POST", "/v1/applications/{id}/enqueue", "Enqueue work. kind is prepare or submit", spec.Op{CLI: "pursuit apply APP_ID --async"}), nil,
+		func(ctx context.Context, in *struct {
+			humax.Write
+			ID   string `path:"id"`
+			Body *EnqueueInput
+		}) (service.WorkView, error) {
+			kind := "prepare"
+			if in.Body != nil && in.Body.Kind != "" {
+				kind = in.Body.Kind
+			}
+			return s.Svc.Enqueue(ctx, in.ID, kind)
+		})
+	humax.Get(s.api, spec.Operation("GET", "/v1/applications/{id}/artifacts", "List artifacts. Metadata only. without limit it returns all", spec.Op{CLI: "pursuit artifacts list APP_ID"}), nil,
+		func(ctx context.Context, in *idSliceIn) (domain.Page[service.ArtifactView], error) {
+			rows, err := s.Svc.ListArtifacts(ctx, in.ID)
+			return pageSlice(in.SliceIn, rows, err)
+		})
+	humax.Get(s.api, spec.Operation("GET", "/v1/applications/{id}/questions", "List questions. Form questions and their answers. without limit it returns all", spec.Op{}), nil,
+		func(ctx context.Context, in *idSliceIn) (domain.Page[service.QuestionView], error) {
+			rows, err := s.Svc.ListQuestions(ctx, in.ID)
+			return pageSlice(in.SliceIn, rows, err)
+		})
+	humax.Mutate(s.api, s.Svc.DB, spec.Operation("POST", "/v1/applications/{id}/check-link", "Check the posting", spec.Op{CLI: "pursuit check-links APP_ID"}), nil,
+		func(ctx context.Context, in *idWrite) (service.LinkCheckView, error) {
+			return s.Svc.CheckApplicationLink(ctx, in.ID)
+		})
+	humax.Mutate(s.api, s.Svc.DB, spec.Operation("POST", "/v1/approvals", "Approve applications. Requires the approve scope, marks awaiting_review as approved, and enqueues submit. it does not submit a form", spec.Op{CLI: "pursuit approve APP_ID"}), nil,
+		func(ctx context.Context, in *bodyIn[DecisionInput]) ([]A, error) {
+			return s.Svc.Approve(ctx, in.Body.IDs, in.Body.Note)
+		})
+	humax.Mutate(s.api, s.Svc.DB, spec.Operation("POST", "/v1/approvals/reject", "Reject applications. Declines prepared work and requires the approve scope. the application keeps its awaiting_review stage with outcome withdrawn and nothing is submitted", spec.Op{CLI: "pursuit reject APP_ID"}), nil,
+		func(ctx context.Context, in *bodyIn[DecisionInput]) ([]A, error) {
+			return s.Svc.Reject(ctx, in.Body.IDs, in.Body.Note)
+		})
+	humax.Mutate(s.api, s.Svc.DB, spec.Operation("POST", "/v1/apply", "Apply in bulk. Prepare every matching application now, or enqueue them with async", spec.Op{CLI: "pursuit apply --batch status=to_apply --async"}), nil,
+		func(ctx context.Context, in *bodyIn[ApplyInput]) (service.BatchResult, error) {
+			b := in.Body
+			if b.Prepare && b.Async {
+				return service.BatchResult{}, domain.Validation("choose prepare or async").WithHint("pass only one of prepare or async")
+			}
+			mode := "async"
+			if b.Prepare {
+				mode = "prepare"
+			}
+			q := domain.ListQuery{Company: b.Company, Q: b.Q, Stale: b.Stale}
+			if b.Status != "" {
+				st, err := domain.ParseStatus(b.Status)
+				if err != nil {
+					return service.BatchResult{}, err
+				}
+				q.Status = []string{st}
+			}
+			return s.Svc.ApplyBatch(ctx, q, mode)
+		})
+	humax.Mutate(s.api, s.Svc.DB, spec.Operation("POST", "/v1/queue/claim", "Claim work. Leases the next work item. work is null when the queue is empty. replicas use FOR UPDATE SKIP LOCKED on Postgres", spec.Op{CLI: "pursuit queue claim --worker agent-1"}), nil,
+		func(ctx context.Context, in *bodyIn[WorkerInput]) (service.ClaimResult, error) {
+			return s.Svc.Claim(ctx, in.Body.Worker)
+		})
+	humax.Mutate(s.api, s.Svc.DB, spec.Operation("POST", "/v1/queue/{id}/heartbeat", "Heartbeat. Extend a lease before its 2 minutes run out", spec.Op{CLI: "pursuit queue heartbeat WORK_ID --worker agent-1"}), nil,
+		func(ctx context.Context, in *idBodyIn[WorkerInput]) (service.WorkView, error) {
+			return s.Svc.Heartbeat(ctx, in.ID, in.Body.Worker)
+		})
+	humax.Mutate(s.api, s.Svc.DB, spec.Operation("POST", "/v1/queue/{id}/complete", "Complete work. Finish leased work and set the resulting status: awaiting_review, needs_input, submitted, or failed", spec.Op{CLI: "pursuit queue complete WORK_ID --worker agent-1 --status awaiting_review"}), nil,
+		func(ctx context.Context, in *idBodyIn[CompleteInput]) (A, error) {
+			return s.Svc.CompleteWork(ctx, in.ID, in.Body.Worker, in.Body.Status, in.Body.Note)
+		})
+	humax.Mutate(s.api, s.Svc.DB, spec.Operation("POST", "/v1/applications/{id}/documents", "Use one of your documents as this application's résumé or cover letter. body {document_id}. copies it as a resume_pdf or cover_letter artifact (source_document_id says which); the newest of a kind is the one sent. the main document is free; another version needs the tailored_documents feature", spec.Op{Status: 201}), nil,
+		func(ctx context.Context, in *idBodyIn[UseDocumentInput]) (service.ArtifactView, error) {
+			return s.Svc.UseDocument(ctx, in.ID, in.Body.DocumentID)
+		})
+	humax.Get(s.api, spec.Operation("GET", "/v1/applications/{id}/compare", "Kind=resume_pdf|cover_letter: the application's file next to your main document, as plain text extracted from PDF, Word or text: {default, current: {title, text, source: default|version|upload}, same}. needs tailored_documents", spec.Op{}), nil,
+		func(ctx context.Context, in *struct {
+			humax.Fields
+			ID   string `path:"id"`
+			Kind string `query:"kind" default:"resume_pdf" doc:"resume_pdf or cover_letter."`
+		}) (service.Comparison, error) {
+			return s.Svc.Compare(ctx, in.ID, in.Kind)
 		})
 }
 

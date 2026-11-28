@@ -397,3 +397,86 @@ func TestApplicationsAreTypedOperations(t *testing.T) {
 		t.Errorf("delete: %d %s", code, body)
 	}
 }
+
+// TestPipelineRoutesAreTypedOperations calls each pipeline route once, with
+// the smallest body it takes.
+func TestPipelineRoutesAreTypedOperations(t *testing.T) {
+	e := newEnv(t)
+	send := func(method, path, body string) (int, string) {
+		t.Helper()
+		code, b, _ := e.do(t, method, path, e.token, []byte(body), nil)
+		return code, strings.TrimSpace(string(b))
+	}
+	code, saved := e.json(t, "POST", "/v1/applications/capture", e.token, map[string]any{"company": "Example", "title": "Engineer", "posting_url": "https://example.com/jobs/1"})
+	if code != 200 || saved["created"] != true || saved["application"].(map[string]any)["id"] == nil {
+		t.Fatalf("capture: %d %v", code, saved)
+	}
+	id := saved["application"].(map[string]any)["id"].(string)
+	if code, found := e.json(t, "GET", "/v1/applications/by-url?url=https%3A%2F%2Fexample.com%2Fjobs%2F1", e.token, nil); code != 200 || found["id"] != id {
+		t.Errorf("by-url: %d %v", code, found)
+	}
+	if code, _ := e.json(t, "GET", "/v1/applications/by-url?url=https%3A%2F%2Fexample.com%2Fnope", e.token, nil); code != 404 {
+		t.Errorf("by-url for an untracked page: %d", code)
+	}
+	for _, path := range []string{"/artifacts", "/questions", "/artifacts?limit=5"} {
+		if code, list := e.json(t, "GET", "/v1/applications/"+id+path, e.token, nil); code != 200 || list["data"] == nil {
+			t.Errorf("GET %s: %d %v", path, code, list)
+		}
+	}
+	// No body, an empty object and a kind all enqueue.
+	for _, body := range []string{"", "{}", `{"kind":"prepare"}`} {
+		if code, out := send("POST", "/v1/applications/"+id+"/enqueue?dry_run=true", body); code != 200 || !strings.Contains(out, `"kind":"prepare"`) {
+			t.Errorf("enqueue with body %q: %d %s", body, code, out)
+		}
+	}
+	if code, out := send("POST", "/v1/applications/"+id+"/enqueue", `{"kind":"prepare"}`); code != 200 {
+		t.Fatalf("enqueue: %d %s", code, out)
+	}
+	code, claim := e.json(t, "POST", "/v1/queue/claim", e.token, map[string]any{"worker": "w1"})
+	if code != 200 || claim["work"] == nil {
+		t.Fatalf("claim: %d %v", code, claim)
+	}
+	work := claim["work"].(map[string]any)["id"].(string)
+	if code, out := send("POST", "/v1/queue/"+work+"/heartbeat", `{"worker":"w1"}`); code != 200 || !strings.Contains(out, `"lease_owner":"w1"`) {
+		t.Errorf("heartbeat: %d %s", code, out)
+	}
+	if code, out := send("POST", "/v1/queue/"+work+"/complete", `{"worker":"w1","status":"needs_input"}`); code != 200 || !strings.Contains(out, `"id":"`+id+`"`) {
+		t.Errorf("complete: %d %s", code, out)
+	}
+	if code, empty := e.json(t, "POST", "/v1/queue/claim", e.token, map[string]any{"worker": "w1"}); code != 200 || empty["work"] != nil {
+		t.Errorf("claim from an empty queue: %d %v", code, empty)
+	}
+	if code, out := send("POST", "/v1/apply?dry_run=true", `{}`); code != 200 || !strings.Contains(out, `"ids":`) {
+		t.Errorf("bulk apply: %d %s", code, out)
+	}
+	for name, bad := range map[string][2]string{
+		"claim without a worker":   {"/v1/queue/claim", `{}`},
+		"apply both ways":          {"/v1/apply", `{"prepare":true,"async":true}`},
+		"apply with a bad status":  {"/v1/apply", `{"status":"nope"}`},
+		"approve nothing":          {"/v1/approvals", `{"ids":[]}`},
+		"reject without ids":       {"/v1/approvals/reject", `{}`},
+		"use no document":          {"/v1/applications/" + id + "/documents", `{}`},
+		"complete without status":  {"/v1/queue/" + work + "/complete", `{"worker":"w1"}`},
+		"enqueue an unknown field": {"/v1/applications/" + id + "/enqueue", `{"nope":1}`},
+	} {
+		if code, out := send("POST", bad[0], bad[1]); code != 400 || !strings.Contains(out, `"validation"`) {
+			t.Errorf("%s: %d %s", name, code, out)
+		}
+	}
+	// These need a token scope, a feature or a network this test has none of;
+	// what matters here is that the typed route answers in the usual envelope.
+	for _, c := range [][3]string{
+		{"POST", "/v1/approvals", `{"ids":["` + id + `"]}`},
+		{"POST", "/v1/approvals/reject", `{"ids":["` + id + `"]}`},
+		{"POST", "/v1/applications/" + id + "/documents", `{"document_id":"nope"}`},
+		{"GET", "/v1/applications/" + id + "/compare", ""},
+		{"POST", "/v1/applications/" + id + "/check-link?dry_run=true", ""},
+		{"POST", "/v1/applications/" + id + "/prepare?dry_run=true&worker=w1", ""},
+	} {
+		code, out := send(c[0], c[1], c[2])
+		if code >= 500 || (code >= 400 && !strings.HasPrefix(out, `{"error":{"code":"`)) {
+			t.Errorf("%s %s: %d %s", c[0], c[1], code, out)
+		}
+		t.Logf("%s %s: %d %.90s", c[0], c[1], code, out)
+	}
+}
