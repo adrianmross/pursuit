@@ -38,6 +38,8 @@ func (s *Server) registerAPI(mux *http.ServeMux) {
 		})
 		// A string that tells null from absent is, to a client, a nullable string.
 		c.Components.Schemas.RegisterTypeAlias(reflect.TypeFor[service.OptString](), reflect.TypeFor[*string]())
+		// Raw JSON is any value, not the base64 text its byte slice suggests.
+		c.Components.Schemas.RegisterTypeAlias(reflect.TypeFor[json.RawMessage](), reflect.TypeFor[any]())
 	})
 	s.registerTags()
 	s.registerFields()
@@ -856,9 +858,9 @@ func (s *Server) registerPipeline() {
 }
 
 // Document is the OpenAPI description served at /openapi.json: the routes
-// internal/spec lists, plus the ones registered as Huma operations.
-// ponytail: two sources merged while routes move to Huma; when the last one
-// has, this is s.api.OpenAPI() and internal/spec's builder goes.
+// registered as Huma operations, plus the plain handlers internal/spec
+// lists (uploads, exports, the OAuth and account routes appkit serves).
+// Both describe their types with the one schema registry.
 func Document() []byte { return document() }
 
 var document func() []byte
@@ -869,7 +871,7 @@ func buildDocument() []byte {
 	s := &Server{Svc: &service.Service{}}
 	s.Handler()
 	var doc, typed map[string]any
-	if err := json.Unmarshal(spec.Document(), &doc); err != nil {
+	if err := json.Unmarshal(spec.Document(s.api.OpenAPI().Components.Schemas), &doc); err != nil {
 		panic(err)
 	}
 	b, err := json.Marshal(s.api.OpenAPI())
@@ -902,12 +904,18 @@ func buildDocument() []byte {
 			into[method] = op
 		}
 	}
-	// A type both sources describe takes Huma's schema.
+	// Every schema made from a type is in the registry, whichever kind of
+	// route uses it; internal/spec adds only the two it writes by hand.
 	schemas := doc["components"].(map[string]any)["schemas"].(map[string]any)
-	if c, _ := typed["components"].(map[string]any); c != nil {
-		for name, schema := range c["schemas"].(map[string]any) {
-			schemas[name] = schema
-		}
+	var made map[string]any
+	if b, err = json.Marshal(s.api.OpenAPI().Components.Schemas.Map()); err == nil {
+		err = json.Unmarshal(b, &made)
+	}
+	if err != nil {
+		panic(err)
+	}
+	for name, schema := range made {
+		schemas[name] = schema
 	}
 	out, err := json.Marshal(doc)
 	if err != nil {

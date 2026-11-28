@@ -38,9 +38,9 @@ var Skill = skills.Pursuit
 var Reference []byte
 
 // Document is the OpenAPI description served at /openapi.json.
-func Document() []byte {
+func Document(reg huma.Registry) []byte {
 	if len(cached) == 0 {
-		cached = build()
+		cached = build(reg)
 	}
 	out := make([]byte, len(cached))
 	copy(out, cached)
@@ -57,9 +57,9 @@ type x = map[string]any
 
 var pathParam = regexp.MustCompile(`\{([A-Za-z]+)\}`)
 
-func build() []byte {
+func build(reg huma.Registry) []byte {
 	paths := x{}
-	g := schemas{}
+	g := schemas{reg}
 	ids := map[string]string{}
 	schemaFor := func(v any, request bool) x {
 		if m, ok := v.(x); ok {
@@ -258,10 +258,8 @@ func build() []byte {
 	add("/v1/auth/revoke", "post", "Revoke an OAuth token. RFC 7009 token revocation. holding the token is the authority; unknown tokens still return 200", false, x{
 		"security":    []any{},
 		"requestBody": form(x{"token": str}, "token"),
-		"responses": oauthResp(struct {
-			Revoked bool `json:"revoked"`
-		}{}),
-		"cli": "pursuit auth logout",
+		"responses":   oauthResp(Revoked{}),
+		"cli":         "pursuit auth logout",
 	})
 	add("/v1/oauth/authorize", "get", "Check a browser login. Validate a loopback request for the dashboard /authorize page without deciding it. requires the approve scope. returns the request as the server normalized it; a scope other than read or write is 400 invalid_scope. response_type is accepted and ignored", false, x{
 		"q": q("client_id", "redirect_uri", "code_challenge", "code_challenge_method", "state", "scope", "response_type", "resource"), "out": AuthorizeRequest{},
@@ -322,20 +320,27 @@ func build() []byte {
 	for name, p := range queryParams {
 		params[name] = p
 	}
+	// A token that never expires answers expires_at: null; appkit's type
+	// carries no tag saying so.
+	if tok := reg.Map()["Token"]; tok != nil && tok.Properties["expires_at"] != nil {
+		tok.Properties["expires_at"].Nullable = true
+	}
+	// The schemas written by hand; the registry holds the ones made from types.
+	own := x{}
 	components := x{
 		"securitySchemes": x{"bearerAuth": x{"type": "http", "scheme": "bearer"}},
 		"parameters":      params,
 		"responses":       errorResponses,
-		"schemas":         g,
+		"schemas":         own,
 	}
-	g["OAuthError"] = x{
+	own["OAuthError"] = x{
 		"type": "object",
 		"properties": x{
 			"error":             x{"type": "string", "enum": []string{"invalid_request", "invalid_grant", "invalid_scope", "unsupported_grant_type", "authorization_pending", "slow_down", "expired_token", "access_denied", "server_error"}},
 			"error_description": str,
 		},
 	}
-	g["Error"] = x{
+	own["Error"] = x{
 		"type":     "object",
 		"required": []string{"error"},
 		"properties": x{

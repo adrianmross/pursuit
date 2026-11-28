@@ -25,21 +25,25 @@ type (
 // anonymous structs and maps field for field; keep them in step.
 
 type BatchInput struct {
-	Requests []struct {
-		Method         string          `json:"method"`
-		Path           string          `json:"path"`
-		Body           json.RawMessage `json:"body"`
-		IdempotencyKey string          `json:"idempotency_key"`
-	} `json:"requests"`
-	StopOnError bool `json:"stop_on_error"`
+	Requests    []BatchRequest `json:"requests"`
+	StopOnError bool           `json:"stop_on_error"`
+}
+
+type BatchRequest struct {
+	Method         string          `json:"method"`
+	Path           string          `json:"path"`
+	Body           json.RawMessage `json:"body"`
+	IdempotencyKey string          `json:"idempotency_key"`
 }
 
 type BatchOutput struct {
-	Results []struct {
-		Status int             `json:"status"`
-		Body   json.RawMessage `json:"body,omitempty"`
-	} `json:"results"`
-	Failed int `json:"failed"`
+	Results []BatchResponse `json:"results"`
+	Failed  int             `json:"failed"`
+}
+
+type BatchResponse struct {
+	Status int             `json:"status"`
+	Body   json.RawMessage `json:"body,omitempty"`
 }
 
 type UploadInput struct {
@@ -75,15 +79,12 @@ type DemoSession struct {
 }
 
 type Providers struct {
-	TenantMode string `json:"tenant_mode"`
-	Providers  []struct {
-		Name  string `json:"name"`
-		Label string `json:"label"`
-	} `json:"providers"`
-	AllowTokenLogin bool `json:"allow_token_login"`
-	DemoAvailable   bool `json:"demo_available"`
-	SignupsOpen     bool `json:"signups_open"`
-	Passkeys        bool `json:"passkeys"`
+	TenantMode      string     `json:"tenant_mode"`
+	Providers       []Provider `json:"providers"`
+	AllowTokenLogin bool       `json:"allow_token_login"`
+	DemoAvailable   bool       `json:"demo_available"`
+	SignupsOpen     bool       `json:"signups_open"`
+	Passkeys        bool       `json:"passkeys"`
 }
 
 type DeviceDecision struct {
@@ -116,4 +117,15 @@ type WebAuthnOptions struct {
 
 type VersionInput struct {
 	Version int `json:"version"`
+}
+
+// Revoked answers a token revocation.
+type Revoked struct {
+	Revoked bool `json:"revoked"`
+}
+
+// Provider is one way to sign in.
+type Provider struct {
+	Name  string `json:"name"`
+	Label string `json:"label"`
 }

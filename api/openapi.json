@@ -838,6 +838,7 @@
         "type": "object"
       },
       "Audit": {
+        "additionalProperties": false,
         "properties": {
           "action": {
             "type": "string"
@@ -879,6 +880,7 @@
         "type": "object"
       },
       "AuthorizeInput": {
+        "additionalProperties": false,
         "properties": {
           "approve": {
             "type": "boolean"
@@ -908,6 +910,7 @@
         "type": "object"
       },
       "AuthorizeRequest": {
+        "additionalProperties": false,
         "properties": {
           "client_id": {
             "type": "string"
@@ -925,7 +928,10 @@
             "items": {
               "type": "string"
             },
-            "type": "array"
+            "type": [
+              "array",
+              "null"
+            ]
           },
           "unverified": {
             "type": "boolean"
@@ -986,24 +992,16 @@
         "type": "object"
       },
       "BatchInput": {
+        "additionalProperties": false,
         "properties": {
           "requests": {
             "items": {
-              "properties": {
-                "body": {},
-                "idempotency_key": {
-                  "type": "string"
-                },
-                "method": {
-                  "type": "string"
-                },
-                "path": {
-                  "type": "string"
-                }
-              },
-              "type": "object"
+              "$ref": "#/components/schemas/BatchRequest"
             },
-            "type": "array"
+            "type": [
+              "array",
+              "null"
+            ]
           },
           "stop_on_error": {
             "type": "boolean"
@@ -1012,29 +1010,55 @@
         "type": "object"
       },
       "BatchOutput": {
+        "additionalProperties": false,
         "properties": {
           "failed": {
+            "format": "int64",
             "type": "integer"
           },
           "results": {
             "items": {
-              "properties": {
-                "body": {},
-                "status": {
-                  "type": "integer"
-                }
-              },
-              "required": [
-                "status"
-              ],
-              "type": "object"
+              "$ref": "#/components/schemas/BatchResponse"
             },
-            "type": "array"
+            "type": [
+              "array",
+              "null"
+            ]
           }
         },
         "required": [
           "results",
           "failed"
+        ],
+        "type": "object"
+      },
+      "BatchRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {},
+          "idempotency_key": {
+            "type": "string"
+          },
+          "method": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "BatchResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {},
+          "status": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "status"
         ],
         "type": "object"
       },
@@ -1250,11 +1274,13 @@
         "type": "object"
       },
       "ClientInfo": {
+        "additionalProperties": false,
         "properties": {
           "client_id": {
             "type": "string"
           },
           "client_id_issued_at": {
+            "format": "int64",
             "type": "integer"
           },
           "client_name": {
@@ -1264,19 +1290,28 @@
             "items": {
               "type": "string"
             },
-            "type": "array"
+            "type": [
+              "array",
+              "null"
+            ]
           },
           "redirect_uris": {
             "items": {
               "type": "string"
             },
-            "type": "array"
+            "type": [
+              "array",
+              "null"
+            ]
           },
           "response_types": {
             "items": {
               "type": "string"
             },
-            "type": "array"
+            "type": [
+              "array",
+              "null"
+            ]
           },
           "token_endpoint_auth_method": {
             "type": "string"
@@ -1294,6 +1329,7 @@
         "type": "object"
       },
       "ClientRegistration": {
+        "additionalProperties": false,
         "properties": {
           "client_name": {
             "type": "string"
@@ -1302,19 +1338,28 @@
             "items": {
               "type": "string"
             },
-            "type": "array"
+            "type": [
+              "array",
+              "null"
+            ]
           },
           "redirect_uris": {
             "items": {
               "type": "string"
             },
-            "type": "array"
+            "type": [
+              "array",
+              "null"
+            ]
           },
           "response_types": {
             "items": {
               "type": "string"
             },
-            "type": "array"
+            "type": [
+              "array",
+              "null"
+            ]
           },
           "token_endpoint_auth_method": {
             "type": "string"
@@ -1643,6 +1688,7 @@
         "type": "object"
       },
       "DemoSession": {
+        "additionalProperties": false,
         "properties": {
           "token": {
             "type": "string"
@@ -1658,14 +1704,17 @@
         "type": "object"
       },
       "DeviceAuthorization": {
+        "additionalProperties": false,
         "properties": {
           "device_code": {
             "type": "string"
           },
           "expires_in": {
+            "format": "int64",
             "type": "integer"
           },
           "interval": {
+            "format": "int64",
             "type": "integer"
           },
           "user_code": {
@@ -1685,6 +1734,7 @@
         "type": "object"
       },
       "DeviceDecision": {
+        "additionalProperties": false,
         "properties": {
           "approve": {
             "type": "boolean"
@@ -1696,6 +1746,7 @@
         "type": "object"
       },
       "DeviceRequest": {
+        "additionalProperties": false,
         "properties": {
           "client_id": {
             "type": "string"
@@ -1715,7 +1766,10 @@
             "items": {
               "type": "string"
             },
-            "type": "array"
+            "type": [
+              "array",
+              "null"
+            ]
           },
           "status": {
             "type": "string"
@@ -2028,12 +2082,16 @@
         "type": "object"
       },
       "ExportJSON": {
+        "additionalProperties": false,
         "properties": {
           "applications": {
             "items": {
               "$ref": "#/components/schemas/Application"
             },
-            "type": "array"
+            "type": [
+              "array",
+              "null"
+            ]
           },
           "exported_at": {
             "format": "date-time",
@@ -2187,6 +2245,7 @@
         "type": "object"
       },
       "ImportPosting": {
+        "additionalProperties": false,
         "properties": {
           "applied_date": {
             "type": "string"
@@ -2231,36 +2290,48 @@
         "type": "object"
       },
       "ImportResult": {
+        "additionalProperties": false,
         "properties": {
           "applications_created": {
+            "format": "int64",
             "type": "integer"
           },
           "applications_updated": {
+            "format": "int64",
             "type": "integer"
           },
           "companies_created": {
+            "format": "int64",
             "type": "integer"
           },
           "companies_existing": {
+            "format": "int64",
             "type": "integer"
           },
           "roles_created": {
+            "format": "int64",
             "type": "integer"
           },
           "roles_updated": {
+            "format": "int64",
             "type": "integer"
           },
           "rows": {
+            "format": "int64",
             "type": "integer"
           },
           "skipped": {
+            "format": "int64",
             "type": "integer"
           },
           "warnings": {
             "items": {
               "type": "string"
             },
-            "type": "array"
+            "type": [
+              "array",
+              "null"
+            ]
           }
         },
         "required": [
@@ -2276,6 +2347,7 @@
         "type": "object"
       },
       "IssuedToken": {
+        "additionalProperties": false,
         "properties": {
           "secret": {
             "type": "string"
@@ -2444,6 +2516,7 @@
         "type": "object"
       },
       "Me": {
+        "additionalProperties": false,
         "properties": {
           "proxy": {
             "type": "boolean"
@@ -2462,6 +2535,7 @@
         "type": "object"
       },
       "MePatch": {
+        "additionalProperties": false,
         "properties": {
           "announcements_seen": {
             "type": [
@@ -2636,11 +2710,13 @@
         "type": "object"
       },
       "OAuthToken": {
+        "additionalProperties": false,
         "properties": {
           "access_token": {
             "type": "string"
           },
           "expires_in": {
+            "format": "int64",
             "type": "integer"
           },
           "refresh_token": {
@@ -3183,6 +3259,7 @@
         "type": "object"
       },
       "PasskeyInput": {
+        "additionalProperties": false,
         "properties": {
           "credential": {},
           "name": {
@@ -3192,6 +3269,7 @@
         "type": "object"
       },
       "PasskeyView": {
+        "additionalProperties": false,
         "properties": {
           "created_at": {
             "format": "date-time",
@@ -3310,7 +3388,24 @@
         ],
         "type": "object"
       },
+      "Provider": {
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "label"
+        ],
+        "type": "object"
+      },
       "Providers": {
+        "additionalProperties": false,
         "properties": {
           "allow_token_login": {
             "type": "boolean"
@@ -3323,21 +3418,12 @@
           },
           "providers": {
             "items": {
-              "properties": {
-                "label": {
-                  "type": "string"
-                },
-                "name": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "name",
-                "label"
-              ],
-              "type": "object"
+              "$ref": "#/components/schemas/Provider"
             },
-            "type": "array"
+            "type": [
+              "array",
+              "null"
+            ]
           },
           "signups_open": {
             "type": "boolean"
@@ -3398,6 +3484,7 @@
         "type": "object"
       },
       "Redirect": {
+        "additionalProperties": false,
         "properties": {
           "redirect_to": {
             "type": "string"
@@ -3405,6 +3492,18 @@
         },
         "required": [
           "redirect_to"
+        ],
+        "type": "object"
+      },
+      "Revoked": {
+        "additionalProperties": false,
+        "properties": {
+          "revoked": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "revoked"
         ],
         "type": "object"
       },
@@ -3823,6 +3922,7 @@
         "type": "object"
       },
       "SessionInput": {
+        "additionalProperties": false,
         "properties": {
           "token": {
             "type": "string"
@@ -3957,6 +4057,7 @@
         "type": "object"
       },
       "Status": {
+        "additionalProperties": false,
         "properties": {
           "status": {
             "type": "string"
@@ -4206,6 +4307,7 @@
         "type": "object"
       },
       "Token": {
+        "additionalProperties": false,
         "properties": {
           "client": {
             "type": "string"
@@ -4257,7 +4359,10 @@
             "items": {
               "type": "string"
             },
-            "type": "array"
+            "type": [
+              "array",
+              "null"
+            ]
           }
         },
         "required": [
@@ -4272,8 +4377,10 @@
         "type": "object"
       },
       "TokenInput": {
+        "additionalProperties": false,
         "properties": {
           "expires_in_days": {
+            "format": "int64",
             "type": "integer"
           },
           "name": {
@@ -4283,7 +4390,10 @@
             "items": {
               "type": "string"
             },
-            "type": "array"
+            "type": [
+              "array",
+              "null"
+            ]
           }
         },
         "type": "object"
@@ -4330,6 +4440,7 @@
         "type": "object"
       },
       "UploadInput": {
+        "additionalProperties": false,
         "properties": {
           "body": {
             "type": "string"
@@ -4370,6 +4481,7 @@
         "type": "object"
       },
       "User": {
+        "additionalProperties": false,
         "properties": {
           "announcements_seen": {
             "type": "string"
@@ -4402,6 +4514,7 @@
         "type": "object"
       },
       "VersionInfo": {
+        "additionalProperties": false,
         "properties": {
           "favicon_service": {
             "type": "string"
@@ -4441,6 +4554,7 @@
         "type": "object"
       },
       "WebAuthnOptions": {
+        "additionalProperties": false,
         "properties": {
           "publicKey": {}
         },
@@ -9195,15 +9309,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "properties": {
-                    "revoked": {
-                      "type": "boolean"
-                    }
-                  },
-                  "required": [
-                    "revoked"
-                  ],
-                  "type": "object"
+                  "$ref": "#/components/schemas/Revoked"
                 }
               }
             },
@@ -11714,7 +11820,10 @@
                 "items": {
                   "$ref": "#/components/schemas/ImportPosting"
                 },
-                "type": "array"
+                "type": [
+                  "array",
+                  "null"
+                ]
               }
             }
           },
