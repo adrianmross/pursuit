@@ -5,8 +5,6 @@ import (
 
 	"github.com/adrianmross/appkit/account"
 	"github.com/adrianmross/oauthlite"
-
-	"github.com/pursuit/pursuit/internal/sqlstore"
 )
 
 // The OAuth server's, passkeys' and account routes' bodies, which appkit's account package answers with.
@@ -81,35 +79,6 @@ type UploadInput struct {
 	Filename    string `json:"filename"`
 	ContentType string `json:"content_type"`
 	Body        string `json:"body"`
-}
-
-type DocumentFile struct {
-	ID          string `json:"id"`
-	Kind        string `json:"kind"`
-	Filename    string `json:"filename"`
-	ContentType string `json:"content_type"`
-	Label       string `json:"label"`
-	Primary     bool   `json:"primary"`
-	Body        string `json:"body"`
-	CreatedAt   string `json:"created_at"`
-}
-
-type ArtifactFile struct {
-	ID            string `json:"id"`
-	ApplicationID string `json:"application_id"`
-	Kind          string `json:"kind"`
-	Filename      string `json:"filename"`
-	ContentType   string `json:"content_type"`
-	Body          string `json:"body"`
-	CreatedAt     string `json:"created_at"`
-}
-
-type SweepInput struct {
-	Owner string `json:"owner"`
-}
-
-type Caps struct {
-	Data []sqlstore.CompanyCap `json:"data"`
 }
 
 type ImportPosting struct {

@@ -108,10 +108,6 @@ func (s *Server) Handler() http.Handler {
 	s.registerOAuth(mux)
 	s.registerPasskeys(mux)
 
-	mux.HandleFunc("GET /v1/answers/similar", s.similarAnswers)
-	mux.HandleFunc("GET /v1/features", s.listFeatures)
-	mux.HandleFunc("PATCH /v1/features/{id}", s.updateFeature)
-	mux.HandleFunc("GET /v1/billing", s.getBilling)
 	mux.HandleFunc("POST /v1/billing/checkout", s.billingCheckout)
 	mux.HandleFunc("POST /v1/billing/portal", s.billingPortal)
 	mux.HandleFunc("POST /v1/billing/sync", s.billingSync)
@@ -135,7 +131,6 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("DELETE /v1/applications/{id}/tags/{tagID}", s.detachTag)
 	mux.HandleFunc("POST /v1/applications/{id}/fields/{fieldID}", s.setFieldValue)
 	// Rounds are the product's name for interviews; /interviews stays as an alias.
-	mux.HandleFunc("GET /v1/questions", s.listRoundQuestions)
 	mux.HandleFunc("POST /v1/applications/{id}/prepare", s.prepare)
 	mux.HandleFunc("POST /v1/applications/{id}/enqueue", s.enqueue)
 	mux.HandleFunc("GET /v1/applications/{id}/artifacts", s.listArtifacts)
@@ -145,23 +140,14 @@ func (s *Server) Handler() http.Handler {
 
 	mux.HandleFunc("POST /v1/approvals", s.approve)
 	mux.HandleFunc("POST /v1/approvals/reject", s.reject)
-	mux.HandleFunc("GET /v1/links", s.listLinks)
 	mux.HandleFunc("POST /v1/apply", s.applyBatch)
 	mux.HandleFunc("POST /v1/queue/claim", s.claim)
 	mux.HandleFunc("POST /v1/queue/{id}/heartbeat", s.heartbeat)
 	mux.HandleFunc("POST /v1/queue/{id}/complete", s.complete)
 
-	mux.HandleFunc("GET /v1/artifacts/{id}", s.getArtifact)
-	mux.HandleFunc("GET /v1/profile", s.profile)
-	mux.HandleFunc("GET /v1/documents", s.listDocuments)
 	mux.HandleFunc("POST /v1/documents", s.addDocument)
-	mux.HandleFunc("GET /v1/documents/{id}", s.getDocument)
 	mux.HandleFunc("POST /v1/applications/{id}/documents", s.useDocument)
 	mux.HandleFunc("GET /v1/applications/{id}/compare", s.compareDocuments)
-	mux.HandleFunc("PATCH /v1/documents/{id}", s.updateDocument)
-	mux.HandleFunc("DELETE /v1/documents/{id}", s.deleteDocument)
-	mux.HandleFunc("GET /v1/caps", s.caps)
-	mux.HandleFunc("POST /v1/links/check", s.checkAll)
 	mux.HandleFunc("GET /v1/cron/links", s.cronLinks)
 
 	mux.HandleFunc("GET /v1/events", s.listEvents)
@@ -714,25 +700,6 @@ func faviconHost(website string) string {
 	return u.Host
 }
 
-func (s *Server) listRoundQuestions(w http.ResponseWriter, r *http.Request) {
-	httpx.PageSlice(w, r, domain.BankQuestionFields, func(ctx context.Context) ([]domain.BankQuestion, error) {
-		return s.Svc.ListRoundQuestions(ctx, r.URL.Query().Get("q"))
-	}, "q")
-}
-
-func (s *Server) profile(w http.ResponseWriter, r *http.Request) {
-	if _, err := query(r); err != nil {
-		writeErr(w, err)
-		return
-	}
-	view, err := s.Svc.ApplicantProfile(r.Context())
-	if err != nil {
-		writeErr(w, err)
-		return
-	}
-	writeJSON(w, 200, view)
-}
-
 func (s *Server) appByURL(w http.ResponseWriter, r *http.Request) {
 	if _, err := query(r, "url"); err != nil {
 		writeErr(w, err)
@@ -1066,64 +1033,6 @@ func (s *Server) reject(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (s *Server) listLinks(w http.ResponseWriter, r *http.Request) {
-	raw, err := query(r, "limit", "cursor", "sort", "status", "changed", "attention", "fields")
-	if err != nil {
-		writeErr(w, err)
-		return
-	}
-	base := map[string][]string{}
-	for _, k := range []string{"limit", "cursor", "sort"} {
-		if v, ok := raw[k]; ok {
-			base[k] = v
-		}
-	}
-	lq, err := listQuery(base)
-	if err != nil {
-		writeErr(w, err)
-		return
-	}
-	status := strings.ToLower(strings.TrimSpace(first(raw, "status")))
-	switch status {
-	case "", domain.LinkLive, domain.LinkClosed, domain.LinkUnknown:
-		lq.LinkStatus = status
-	default:
-		writeErr(w, domain.Validation("invalid link status %q", first(raw, "status")).WithHint("status is live, closed, or unknown"))
-		return
-	}
-	attention, err := httpx.BoolParam(first(raw, "attention"), "attention")
-	if err != nil {
-		writeErr(w, err)
-		return
-	}
-	var changed *bool
-	if rawChanged := first(raw, "changed"); rawChanged != "" {
-		v, err := httpx.BoolParam(rawChanged, "changed")
-		if err != nil {
-			writeErr(w, err)
-			return
-		}
-		changed = &v
-	}
-	if attention && (status != "" || changed != nil) {
-		writeErr(w, domain.Validation("attention cannot be combined with status or changed").WithHint("pass attention=true, or filter by status and changed"))
-		return
-	}
-	lq.Attention = attention
-	lq.Changed = changed
-	fields := fieldsOf(raw)
-	if err := domain.ValidateFields(fields, domain.LinkFields); err != nil {
-		writeErr(w, err)
-		return
-	}
-	page, err := s.Svc.ListLinks(r.Context(), lq)
-	if err != nil {
-		writeErr(w, err)
-		return
-	}
-	writeProjected(w, 200, page, fields)
-}
-
 func (s *Server) applyBatch(w http.ResponseWriter, r *http.Request) {
 	s.jsonMut(w, r, 200, nil, func(ctx context.Context, body []byte) (any, error) {
 		var in struct {
@@ -1280,10 +1189,6 @@ func parseUpload(ct string, body []byte) (upload, error) {
 	return upload{in.Kind, in.Filename, in.ContentType, in.Label, []byte(in.Body)}, nil
 }
 
-func (s *Server) listDocuments(w http.ResponseWriter, r *http.Request) {
-	httpx.PageSlice(w, r, nil, s.Svc.ListDocuments)
-}
-
 func (s *Server) addDocument(w http.ResponseWriter, r *http.Request) {
 	if _, err := query(r, "dry_run"); err != nil {
 		writeErr(w, err)
@@ -1303,76 +1208,10 @@ func (s *Server) addDocument(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (s *Server) getDocument(w http.ResponseWriter, r *http.Request) {
-	if _, err := query(r); err != nil {
-		writeErr(w, err)
-		return
-	}
-	d, err := s.Svc.GetDocument(r.Context(), r.PathValue("id"))
-	if err != nil {
-		writeErr(w, err)
-		return
-	}
-	writeJSON(w, 200, map[string]any{
-		"id": d.ID, "kind": d.Kind, "filename": d.Filename, "label": d.Label, "primary": d.Primary,
-		"content_type": d.ContentType, "body": d.Body, "created_at": d.CreatedAt,
-	})
-}
-
-func (s *Server) updateDocument(w http.ResponseWriter, r *http.Request) {
-	s.jsonMut(w, r, 200, nil, func(ctx context.Context, body []byte) (any, error) {
-		var in service.DocumentPatch
-		if err := decode(body, &in); err != nil {
-			return nil, err
-		}
-		return s.Svc.UpdateDocument(ctx, r.PathValue("id"), in)
-	})
-}
-
-func (s *Server) deleteDocument(w http.ResponseWriter, r *http.Request) {
-	if _, err := query(r, "dry_run"); err != nil {
-		writeErr(w, err)
-		return
-	}
-	id := r.PathValue("id")
-	s.mutate(w, r, 200, nil, []byte(id), func(ctx context.Context) (any, error) {
-		return s.Svc.DeleteDocument(ctx, id)
-	})
-}
-
-func (s *Server) getArtifact(w http.ResponseWriter, r *http.Request) {
-	if _, err := query(r); err != nil {
-		writeErr(w, err)
-		return
-	}
-	art, err := s.Svc.GetArtifact(r.Context(), r.PathValue("id"))
-	if err != nil {
-		writeErr(w, err)
-		return
-	}
-	writeJSON(w, 200, map[string]any{
-		"id": art.ID, "application_id": art.ApplicationID, "kind": art.Kind,
-		"filename": art.Filename, "content_type": art.ContentType, "body": art.Body, "created_at": art.CreatedAt,
-	})
-}
-
 func (s *Server) listQuestions(w http.ResponseWriter, r *http.Request) {
 	httpx.PageSlice(w, r, nil, func(ctx context.Context) ([]service.QuestionView, error) {
 		return s.Svc.ListQuestions(ctx, r.PathValue("id"))
 	})
-}
-
-func (s *Server) caps(w http.ResponseWriter, r *http.Request) {
-	if _, err := query(r); err != nil {
-		writeErr(w, err)
-		return
-	}
-	rows, err := s.Svc.ListCaps(r.Context())
-	if err != nil {
-		writeErr(w, err)
-		return
-	}
-	writeJSON(w, 200, map[string]any{"data": rows})
 }
 
 func (s *Server) checkOne(w http.ResponseWriter, r *http.Request) {
@@ -1405,25 +1244,6 @@ func (s *Server) cronLinks(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	writeJSON(w, 200, report)
-}
-
-func (s *Server) checkAll(w http.ResponseWriter, r *http.Request) {
-	s.jsonMut(w, r, 200, nil, func(ctx context.Context, body []byte) (any, error) {
-		var in struct {
-			Owner string `json:"owner"`
-		}
-		if len(bytes.TrimSpace(body)) > 0 {
-			if err := decode(body, &in); err != nil {
-				return nil, err
-			}
-		}
-		if in.Owner == "" {
-			if a, ok := domain.ActorFrom(ctx); ok {
-				in.Owner = a.Name
-			}
-		}
-		return s.Svc.SweepOnce(ctx, in.Owner)
-	})
 }
 
 func (s *Server) jsonMut(w http.ResponseWriter, r *http.Request, status int, allowed []string, fn func(context.Context, []byte) (any, error)) {
