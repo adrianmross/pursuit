@@ -301,18 +301,8 @@ func build() []byte {
 	add("/v1/tokens", "post", "Create a token. The secret is returned once. a token can only grant scopes it holds. the name login is reserved for dashboard sign-ins (400)", true, x{"in": TokenInput{}, "out": domain.IssuedToken{}, "status": 201, "cli": "pursuit tokens create --name agent-1 --scope read --scope write"})
 	add("/v1/tokens/{id}", "delete", "Revoke a token", true, x{"out": domain.Token{}, "cli": "pursuit tokens revoke TOKEN_ID"})
 
-	add("/v1/companies", "get", "List companies", false, x{"q": q("limit", "cursor", "sort", "q", "fields"), "list": domain.Company{}, "cli": "pursuit companies list"})
-	add("/v1/companies", "post", "Create a company", true, x{"in": service.CompanyInput{}, "out": domain.Company{}, "status": 201, "cli": "pursuit companies create --name Example"})
-	add("/v1/companies/{id}", "get", "Get a company", false, x{"q": q("fields"), "out": domain.Company{}, "cli": "pursuit companies get COMPANY_ID"})
 	add("/v1/companies/{id}/favicon", "get", "Get a company favicon", false, x{"q": q("service"), "raw": "image/*"})
-	add("/v1/companies/{id}", "patch", "Update a company. body.version is required", true, x{"in": service.CompanyPatch{}, "out": domain.Company{}, "cli": "pursuit companies update COMPANY_ID --website https://example.com"})
-	add("/v1/companies/{id}", "delete", "Delete a company", true, x{"q": q("version"), "out": domain.Deleted{}, "cli": "pursuit companies delete COMPANY_ID"})
 
-	add("/v1/roles", "get", "List roles", false, x{"q": q("limit", "cursor", "sort", "q", "company", "company_id", "fit", "source", "fields"), "list": domain.Role{}, "cli": "pursuit roles list --company Example"})
-	add("/v1/roles", "post", "Create a role", true, x{"in": service.RoleInput{}, "out": domain.Role{}, "status": 201, "cli": "pursuit roles create --company Example --title Engineer"})
-	add("/v1/roles/{id}", "get", "Get a role", false, x{"q": q("fields"), "out": domain.Role{}, "cli": "pursuit roles get ROLE_ID"})
-	add("/v1/roles/{id}", "patch", "Update a role. body.version is required", true, x{"in": service.RolePatch{}, "out": domain.Role{}, "cli": "pursuit roles update ROLE_ID --salary '$150k'"})
-	add("/v1/roles/{id}", "delete", "Delete a role", true, x{"q": q("version"), "out": domain.Deleted{}, "cli": "pursuit roles delete ROLE_ID"})
 
 	add("/v1/applications", "get", "List applications", false, x{"q": q("limit", "cursor", "sort", "q", "status", "status_not", "company", "company_id", "fit", "source", "tag", "stale", "archived", "fields"), "list": domain.Application{}, "cli": "pursuit apps list --status to_apply --fields id,company,title,status"})
 	add("/v1/applications/by-url", "get", "Find an application by URL. 404 when the page is not tracked", false, x{"q": q("url"), "out": domain.Application{}})

@@ -1331,7 +1331,17 @@
         "type": "object"
       },
       "Company": {
+        "additionalProperties": false,
         "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/Company.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
           "created_at": {
             "format": "date-time",
             "type": "string"
@@ -1353,6 +1363,7 @@
             "type": "string"
           },
           "version": {
+            "format": "int64",
             "type": "integer"
           },
           "website": {
@@ -1399,24 +1410,50 @@
         "type": "object"
       },
       "CompanyInput": {
+        "additionalProperties": false,
         "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/CompanyInput.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
           "icon_url": {
             "type": "string"
           },
           "name": {
+            "maxLength": 200,
+            "minLength": 1,
             "type": "string"
           },
           "notes": {
+            "maxLength": 20000,
             "type": "string"
           },
           "website": {
             "type": "string"
           }
         },
+        "required": [
+          "name"
+        ],
         "type": "object"
       },
       "CompanyPatch": {
+        "additionalProperties": false,
         "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/CompanyPatch.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
           "icon_url": {
             "type": [
               "string",
@@ -1424,18 +1461,24 @@
             ]
           },
           "name": {
+            "maxLength": 200,
+            "minLength": 1,
             "type": [
               "string",
               "null"
             ]
           },
           "notes": {
+            "maxLength": 20000,
             "type": [
               "string",
               "null"
             ]
           },
           "version": {
+            "description": "The company's version from the latest get.",
+            "format": "int64",
+            "minimum": 1,
             "type": "integer"
           },
           "website": {
@@ -1445,6 +1488,9 @@
             ]
           }
         },
+        "required": [
+          "version"
+        ],
         "type": "object"
       },
       "Comparison": {
@@ -2387,6 +2433,37 @@
         ],
         "type": "object"
       },
+      "PageCompany": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/PageCompany.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/Company"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "page": {
+            "$ref": "#/components/schemas/PageMeta"
+          }
+        },
+        "required": [
+          "data",
+          "page"
+        ],
+        "type": "object"
+      },
       "PageCustomField": {
         "additionalProperties": false,
         "properties": {
@@ -2441,6 +2518,37 @@
           "has_more",
           "next_cursor",
           "total"
+        ],
+        "type": "object"
+      },
+      "PageRole": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/PageRole.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/Role"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "page": {
+            "$ref": "#/components/schemas/PageMeta"
+          }
+        },
+        "required": [
+          "data",
+          "page"
         ],
         "type": "object"
       },
@@ -2735,7 +2843,17 @@
         "type": "object"
       },
       "Role": {
+        "additionalProperties": false,
         "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/Role.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
           "company": {
             "type": "string"
           },
@@ -2765,16 +2883,12 @@
             "type": "string"
           },
           "salary_max_cents": {
-            "type": [
-              "integer",
-              "null"
-            ]
+            "format": "int64",
+            "type": "integer"
           },
           "salary_min_cents": {
-            "type": [
-              "integer",
-              "null"
-            ]
+            "format": "int64",
+            "type": "integer"
           },
           "source": {
             "type": "string"
@@ -2787,6 +2901,7 @@
             "type": "string"
           },
           "version": {
+            "format": "int64",
             "type": "integer"
           }
         },
@@ -2808,11 +2923,23 @@
         "type": "object"
       },
       "RoleInput": {
+        "additionalProperties": false,
         "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/RoleInput.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
           "company": {
+            "description": "A company name; the company is created when it is new.",
             "type": "string"
           },
           "company_id": {
+            "description": "An existing company. Pass this or company.",
             "type": "string"
           },
           "fit": {
@@ -2822,28 +2949,45 @@
             "type": "string"
           },
           "location": {
+            "maxLength": 300,
             "type": "string"
           },
           "posting_url": {
             "type": "string"
           },
           "salary": {
+            "maxLength": 200,
             "type": "string"
           },
           "source": {
             "type": "string"
           },
           "title": {
+            "maxLength": 300,
+            "minLength": 1,
             "type": "string"
           },
           "website": {
             "type": "string"
           }
         },
+        "required": [
+          "title"
+        ],
         "type": "object"
       },
       "RolePatch": {
+        "additionalProperties": false,
         "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/RolePatch.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
           "fit": {
             "type": [
               "string",
@@ -2857,6 +3001,7 @@
             ]
           },
           "location": {
+            "maxLength": 300,
             "type": [
               "string",
               "null"
@@ -2869,6 +3014,7 @@
             ]
           },
           "salary": {
+            "maxLength": 200,
             "type": [
               "string",
               "null"
@@ -2881,15 +3027,23 @@
             ]
           },
           "title": {
+            "maxLength": 300,
+            "minLength": 1,
             "type": [
               "string",
               "null"
             ]
           },
           "version": {
+            "description": "The role's version from the latest get.",
+            "format": "int64",
+            "minimum": 1,
             "type": "integer"
           }
         },
+        "required": [
+          "version"
+        ],
         "type": "object"
       },
       "Round": {
@@ -7665,19 +7819,63 @@
         "operationId": "listCompanies",
         "parameters": [
           {
-            "$ref": "#/components/parameters/limit"
+            "description": "Keep only these fields of the object, or of each item of a page.",
+            "explode": false,
+            "in": "query",
+            "name": "fields",
+            "schema": {
+              "description": "Keep only these fields of the object, or of each item of a page.",
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            }
           },
           {
-            "$ref": "#/components/parameters/cursor"
+            "description": "Page size, 1 to 200. Lists that return everything by default page only when it is set.",
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "description": "Page size, 1 to 200. Lists that return everything by default page only when it is set.",
+              "format": "int64",
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
           },
           {
-            "$ref": "#/components/parameters/sort"
+            "description": "page.next_cursor from the previous page, unchanged.",
+            "explode": false,
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "description": "page.next_cursor from the previous page, unchanged.",
+              "type": "string"
+            }
           },
           {
-            "$ref": "#/components/parameters/q"
+            "description": "A field name, with an optional leading - for descending.",
+            "explode": false,
+            "in": "query",
+            "name": "sort",
+            "schema": {
+              "description": "A field name, with an optional leading - for descending.",
+              "type": "string"
+            }
           },
           {
-            "$ref": "#/components/parameters/fields"
+            "description": "Text search.",
+            "explode": false,
+            "in": "query",
+            "name": "q",
+            "schema": {
+              "description": "Text search.",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -7685,22 +7883,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "properties": {
-                    "data": {
-                      "items": {
-                        "$ref": "#/components/schemas/Company"
-                      },
-                      "type": "array"
-                    },
-                    "page": {
-                      "$ref": "#/components/schemas/PageMeta"
-                    }
-                  },
-                  "required": [
-                    "data",
-                    "page"
-                  ],
-                  "type": "object"
+                  "$ref": "#/components/schemas/PageCompany"
                 }
               }
             },
@@ -7742,10 +7925,49 @@
         "operationId": "createCompany",
         "parameters": [
           {
-            "$ref": "#/components/parameters/IdempotencyKey"
+            "description": "Keep only these fields of the object, or of each item of a page.",
+            "explode": false,
+            "in": "query",
+            "name": "fields",
+            "schema": {
+              "description": "Keep only these fields of the object, or of each item of a page.",
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            }
           },
           {
-            "$ref": "#/components/parameters/DryRun"
+            "description": "Run the write and roll it back; the answer is {dry_run, hint, data}.",
+            "explode": false,
+            "in": "query",
+            "name": "dry_run",
+            "schema": {
+              "description": "Run the write and roll it back; the answer is {dry_run, hint, data}.",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "true or 1, as dry_run=true.",
+            "in": "header",
+            "name": "X-Dry-Run",
+            "schema": {
+              "description": "true or 1, as dry_run=true.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A repeat of the same request with the same key replays the first answer.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "description": "A repeat of the same request with the same key replays the first answer.",
+              "maxLength": 200,
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -7807,6 +8029,51 @@
         "operationId": "deleteCompany",
         "parameters": [
           {
+            "description": "Keep only these fields of the object, or of each item of a page.",
+            "explode": false,
+            "in": "query",
+            "name": "fields",
+            "schema": {
+              "description": "Keep only these fields of the object, or of each item of a page.",
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            }
+          },
+          {
+            "description": "Run the write and roll it back; the answer is {dry_run, hint, data}.",
+            "explode": false,
+            "in": "query",
+            "name": "dry_run",
+            "schema": {
+              "description": "Run the write and roll it back; the answer is {dry_run, hint, data}.",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "true or 1, as dry_run=true.",
+            "in": "header",
+            "name": "X-Dry-Run",
+            "schema": {
+              "description": "true or 1, as dry_run=true.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A repeat of the same request with the same key replays the first answer.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "description": "A repeat of the same request with the same key replays the first answer.",
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
             "in": "path",
             "name": "id",
             "required": true,
@@ -7815,13 +8082,25 @@
             }
           },
           {
-            "$ref": "#/components/parameters/version"
+            "description": "The record's version from the latest get. Required here or in If-Match.",
+            "explode": false,
+            "in": "query",
+            "name": "version",
+            "schema": {
+              "description": "The record's version from the latest get. Required here or in If-Match.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
           },
           {
-            "$ref": "#/components/parameters/IdempotencyKey"
-          },
-          {
-            "$ref": "#/components/parameters/DryRun"
+            "description": "The record's version, in place of the version query parameter.",
+            "in": "header",
+            "name": "If-Match",
+            "schema": {
+              "description": "The record's version, in place of the version query parameter.",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -7877,15 +8156,28 @@
         "operationId": "getCompany",
         "parameters": [
           {
+            "description": "Keep only these fields of the object, or of each item of a page.",
+            "explode": false,
+            "in": "query",
+            "name": "fields",
+            "schema": {
+              "description": "Keep only these fields of the object, or of each item of a page.",
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            }
+          },
+          {
             "in": "path",
             "name": "id",
             "required": true,
             "schema": {
               "type": "string"
             }
-          },
-          {
-            "$ref": "#/components/parameters/fields"
           }
         ],
         "responses": {
@@ -7939,18 +8231,57 @@
         "operationId": "updateCompany",
         "parameters": [
           {
+            "description": "Keep only these fields of the object, or of each item of a page.",
+            "explode": false,
+            "in": "query",
+            "name": "fields",
+            "schema": {
+              "description": "Keep only these fields of the object, or of each item of a page.",
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            }
+          },
+          {
+            "description": "Run the write and roll it back; the answer is {dry_run, hint, data}.",
+            "explode": false,
+            "in": "query",
+            "name": "dry_run",
+            "schema": {
+              "description": "Run the write and roll it back; the answer is {dry_run, hint, data}.",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "true or 1, as dry_run=true.",
+            "in": "header",
+            "name": "X-Dry-Run",
+            "schema": {
+              "description": "true or 1, as dry_run=true.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A repeat of the same request with the same key replays the first answer.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "description": "A repeat of the same request with the same key replays the first answer.",
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
             "in": "path",
             "name": "id",
             "required": true,
             "schema": {
               "type": "string"
             }
-          },
-          {
-            "$ref": "#/components/parameters/IdempotencyKey"
-          },
-          {
-            "$ref": "#/components/parameters/DryRun"
           }
         ],
         "requestBody": {
@@ -10776,31 +11107,97 @@
         "operationId": "listRoles",
         "parameters": [
           {
-            "$ref": "#/components/parameters/limit"
+            "description": "Keep only these fields of the object, or of each item of a page.",
+            "explode": false,
+            "in": "query",
+            "name": "fields",
+            "schema": {
+              "description": "Keep only these fields of the object, or of each item of a page.",
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            }
           },
           {
-            "$ref": "#/components/parameters/cursor"
+            "description": "Page size, 1 to 200. Lists that return everything by default page only when it is set.",
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "description": "Page size, 1 to 200. Lists that return everything by default page only when it is set.",
+              "format": "int64",
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
           },
           {
-            "$ref": "#/components/parameters/sort"
+            "description": "page.next_cursor from the previous page, unchanged.",
+            "explode": false,
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "description": "page.next_cursor from the previous page, unchanged.",
+              "type": "string"
+            }
           },
           {
-            "$ref": "#/components/parameters/q"
+            "description": "A field name, with an optional leading - for descending.",
+            "explode": false,
+            "in": "query",
+            "name": "sort",
+            "schema": {
+              "description": "A field name, with an optional leading - for descending.",
+              "type": "string"
+            }
           },
           {
-            "$ref": "#/components/parameters/company"
+            "description": "Text search.",
+            "explode": false,
+            "in": "query",
+            "name": "q",
+            "schema": {
+              "description": "Text search.",
+              "type": "string"
+            }
           },
           {
-            "$ref": "#/components/parameters/company_id"
+            "description": "Company name.",
+            "explode": false,
+            "in": "query",
+            "name": "company",
+            "schema": {
+              "description": "Company name.",
+              "type": "string"
+            }
           },
           {
-            "$ref": "#/components/parameters/fit"
+            "explode": false,
+            "in": "query",
+            "name": "company_id",
+            "schema": {
+              "type": "string"
+            }
           },
           {
-            "$ref": "#/components/parameters/source"
+            "explode": false,
+            "in": "query",
+            "name": "fit",
+            "schema": {
+              "type": "string"
+            }
           },
           {
-            "$ref": "#/components/parameters/fields"
+            "explode": false,
+            "in": "query",
+            "name": "source",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -10808,22 +11205,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "properties": {
-                    "data": {
-                      "items": {
-                        "$ref": "#/components/schemas/Role"
-                      },
-                      "type": "array"
-                    },
-                    "page": {
-                      "$ref": "#/components/schemas/PageMeta"
-                    }
-                  },
-                  "required": [
-                    "data",
-                    "page"
-                  ],
-                  "type": "object"
+                  "$ref": "#/components/schemas/PageRole"
                 }
               }
             },
@@ -10865,10 +11247,49 @@
         "operationId": "createRole",
         "parameters": [
           {
-            "$ref": "#/components/parameters/IdempotencyKey"
+            "description": "Keep only these fields of the object, or of each item of a page.",
+            "explode": false,
+            "in": "query",
+            "name": "fields",
+            "schema": {
+              "description": "Keep only these fields of the object, or of each item of a page.",
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            }
           },
           {
-            "$ref": "#/components/parameters/DryRun"
+            "description": "Run the write and roll it back; the answer is {dry_run, hint, data}.",
+            "explode": false,
+            "in": "query",
+            "name": "dry_run",
+            "schema": {
+              "description": "Run the write and roll it back; the answer is {dry_run, hint, data}.",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "true or 1, as dry_run=true.",
+            "in": "header",
+            "name": "X-Dry-Run",
+            "schema": {
+              "description": "true or 1, as dry_run=true.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A repeat of the same request with the same key replays the first answer.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "description": "A repeat of the same request with the same key replays the first answer.",
+              "maxLength": 200,
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -10930,6 +11351,51 @@
         "operationId": "deleteRole",
         "parameters": [
           {
+            "description": "Keep only these fields of the object, or of each item of a page.",
+            "explode": false,
+            "in": "query",
+            "name": "fields",
+            "schema": {
+              "description": "Keep only these fields of the object, or of each item of a page.",
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            }
+          },
+          {
+            "description": "Run the write and roll it back; the answer is {dry_run, hint, data}.",
+            "explode": false,
+            "in": "query",
+            "name": "dry_run",
+            "schema": {
+              "description": "Run the write and roll it back; the answer is {dry_run, hint, data}.",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "true or 1, as dry_run=true.",
+            "in": "header",
+            "name": "X-Dry-Run",
+            "schema": {
+              "description": "true or 1, as dry_run=true.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A repeat of the same request with the same key replays the first answer.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "description": "A repeat of the same request with the same key replays the first answer.",
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
             "in": "path",
             "name": "id",
             "required": true,
@@ -10938,13 +11404,25 @@
             }
           },
           {
-            "$ref": "#/components/parameters/version"
+            "description": "The record's version from the latest get. Required here or in If-Match.",
+            "explode": false,
+            "in": "query",
+            "name": "version",
+            "schema": {
+              "description": "The record's version from the latest get. Required here or in If-Match.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
           },
           {
-            "$ref": "#/components/parameters/IdempotencyKey"
-          },
-          {
-            "$ref": "#/components/parameters/DryRun"
+            "description": "The record's version, in place of the version query parameter.",
+            "in": "header",
+            "name": "If-Match",
+            "schema": {
+              "description": "The record's version, in place of the version query parameter.",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -11000,15 +11478,28 @@
         "operationId": "getRole",
         "parameters": [
           {
+            "description": "Keep only these fields of the object, or of each item of a page.",
+            "explode": false,
+            "in": "query",
+            "name": "fields",
+            "schema": {
+              "description": "Keep only these fields of the object, or of each item of a page.",
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            }
+          },
+          {
             "in": "path",
             "name": "id",
             "required": true,
             "schema": {
               "type": "string"
             }
-          },
-          {
-            "$ref": "#/components/parameters/fields"
           }
         ],
         "responses": {
@@ -11062,18 +11553,57 @@
         "operationId": "updateRole",
         "parameters": [
           {
+            "description": "Keep only these fields of the object, or of each item of a page.",
+            "explode": false,
+            "in": "query",
+            "name": "fields",
+            "schema": {
+              "description": "Keep only these fields of the object, or of each item of a page.",
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            }
+          },
+          {
+            "description": "Run the write and roll it back; the answer is {dry_run, hint, data}.",
+            "explode": false,
+            "in": "query",
+            "name": "dry_run",
+            "schema": {
+              "description": "Run the write and roll it back; the answer is {dry_run, hint, data}.",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "true or 1, as dry_run=true.",
+            "in": "header",
+            "name": "X-Dry-Run",
+            "schema": {
+              "description": "true or 1, as dry_run=true.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A repeat of the same request with the same key replays the first answer.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "description": "A repeat of the same request with the same key replays the first answer.",
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
             "in": "path",
             "name": "id",
             "required": true,
             "schema": {
               "type": "string"
             }
-          },
-          {
-            "$ref": "#/components/parameters/IdempotencyKey"
-          },
-          {
-            "$ref": "#/components/parameters/DryRun"
           }
         ],
         "requestBody": {

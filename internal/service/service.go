@@ -154,19 +154,21 @@ func (s *Service) SweepDemo(ctx context.Context) (int, error) {
 	return s.DB.DeleteDemoUsers(ctx, s.now().Add(-demoTTL))
 }
 
+// The tags on an input are the rules the API states in its schema and checks
+// before the service runs; the service keeps its own checks for other callers.
 type CompanyInput struct {
-	Name    string `json:"name"`
-	Website string `json:"website"`
-	IconURL string `json:"icon_url"`
-	Notes   string `json:"notes"`
+	Name    string `json:"name" minLength:"1" maxLength:"200"`
+	Website string `json:"website" required:"false"`
+	IconURL string `json:"icon_url" required:"false"`
+	Notes   string `json:"notes" required:"false" maxLength:"20000"`
 }
 
 type CompanyPatch struct {
-	Version int     `json:"version"`
-	Name    *string `json:"name"`
-	Website *string `json:"website"`
-	IconURL *string `json:"icon_url"`
-	Notes   *string `json:"notes"`
+	Version int     `json:"version" minimum:"1" doc:"The company's version from the latest get."`
+	Name    *string `json:"name" required:"false" minLength:"1" maxLength:"200"`
+	Website *string `json:"website" required:"false"`
+	IconURL *string `json:"icon_url" required:"false"`
+	Notes   *string `json:"notes" required:"false" maxLength:"20000"`
 }
 
 func (s *Service) CreateCompany(ctx context.Context, in CompanyInput) (domain.Company, error) {
@@ -324,27 +326,27 @@ func (s *Service) DeleteCompany(ctx context.Context, id string, version int) (do
 }
 
 type RoleInput struct {
-	CompanyID  string `json:"company_id"`
-	Company    string `json:"company"`
-	Website    string `json:"website"`
-	Title      string `json:"title"`
-	Location   string `json:"location"`
-	Salary     string `json:"salary"`
-	Fit        string `json:"fit"`
-	PostingURL string `json:"posting_url"`
-	Source     string `json:"source"`
-	JobType    string `json:"job_type"`
+	CompanyID  string `json:"company_id" required:"false" doc:"An existing company. Pass this or company."`
+	Company    string `json:"company" required:"false" doc:"A company name; the company is created when it is new."`
+	Website    string `json:"website" required:"false"`
+	Title      string `json:"title" minLength:"1" maxLength:"300"`
+	Location   string `json:"location" required:"false" maxLength:"300"`
+	Salary     string `json:"salary" required:"false" maxLength:"200"`
+	Fit        string `json:"fit" required:"false"`
+	PostingURL string `json:"posting_url" required:"false"`
+	Source     string `json:"source" required:"false"`
+	JobType    string `json:"job_type" required:"false"`
 }
 
 type RolePatch struct {
-	Version    int     `json:"version"`
-	Title      *string `json:"title"`
-	Location   *string `json:"location"`
-	Salary     *string `json:"salary"`
-	Fit        *string `json:"fit"`
-	PostingURL *string `json:"posting_url"`
-	Source     *string `json:"source"`
-	JobType    *string `json:"job_type"`
+	Version    int     `json:"version" minimum:"1" doc:"The role's version from the latest get."`
+	Title      *string `json:"title" required:"false" minLength:"1" maxLength:"300"`
+	Location   *string `json:"location" required:"false" maxLength:"300"`
+	Salary     *string `json:"salary" required:"false" maxLength:"200"`
+	Fit        *string `json:"fit" required:"false"`
+	PostingURL *string `json:"posting_url" required:"false"`
+	Source     *string `json:"source" required:"false"`
+	JobType    *string `json:"job_type" required:"false"`
 }
 
 func (s *Service) CreateRole(ctx context.Context, in RoleInput) (domain.Role, error) {

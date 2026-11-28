@@ -127,3 +127,54 @@ func TestSliceListsAndSmallResources(t *testing.T) {
 		}
 	}
 }
+
+// TestVersionedRecordsAreTypedOperations covers a record with a version:
+// minimal bodies, one-field patches, and a delete that names its version.
+func TestVersionedRecordsAreTypedOperations(t *testing.T) {
+	e := newEnv(t)
+	send := func(method, path, body string, h map[string]string) (int, string) {
+		t.Helper()
+		code, b, _ := e.do(t, method, path, e.token, []byte(body), h)
+		return code, strings.TrimSpace(string(b))
+	}
+	code, co := e.json(t, "POST", "/v1/companies", e.token, map[string]any{"name": "Typed Co"})
+	if code != 201 || co["version"] != float64(1) {
+		t.Fatalf("create company with a name only: %d %v", code, co)
+	}
+	id := co["id"].(string)
+	if code, body := send("PATCH", "/v1/companies/"+id, `{"version":1,"notes":"hello"}`, nil); code != 200 || !strings.Contains(body, `"notes":"hello"`) || !strings.Contains(body, `"version":2`) {
+		t.Errorf("one-field patch: %d %s", code, body)
+	}
+	if code, body := send("PATCH", "/v1/companies/"+id, `{"version":1,"notes":"late"}`, nil); code != 409 {
+		t.Errorf("stale patch: %d %s", code, body)
+	}
+	for name, bad := range map[string]string{"no version": `{"notes":"x"}`, "empty name": `{"version":2,"name":""}`, "unknown field": `{"version":2,"id":"x"}`} {
+		if code, body := send("PATCH", "/v1/companies/"+id, bad, nil); code != 400 || !strings.Contains(body, `"validation"`) {
+			t.Errorf("%s: %d %s", name, code, body)
+		}
+	}
+	if code, got := e.json(t, "GET", "/v1/companies/"+id+"?fields=name", e.token, nil); code != 200 || len(got) != 1 || got["name"] != "Typed Co" {
+		t.Errorf("projected get: %d %v", code, got)
+	}
+
+	code, role := e.json(t, "POST", "/v1/roles", e.token, map[string]any{"company_id": id, "title": "Engineer"})
+	if code != 201 {
+		t.Fatalf("create role: %d %v", code, role)
+	}
+	if code, list := e.json(t, "GET", "/v1/roles?company_id="+id+"&fields=title", e.token, nil); code != 200 || len(list["data"].([]any)) != 1 {
+		t.Errorf("roles by company: %d %v", code, list)
+	}
+	rid := role["id"].(string)
+	if code, body := send("DELETE", "/v1/roles/"+rid, "", nil); code != 400 || !strings.Contains(body, "version is required") {
+		t.Errorf("delete without a version: %d %s", code, body)
+	}
+	if code, body := send("DELETE", "/v1/roles/"+rid+"?version=9", "", nil); code != 409 {
+		t.Errorf("delete with a stale version: %d %s", code, body)
+	}
+	if code, body := send("DELETE", "/v1/roles/"+rid, "", map[string]string{"If-Match": `"1"`}); code != 200 || !strings.Contains(body, `"deleted":true`) {
+		t.Errorf("delete by If-Match: %d %s", code, body)
+	}
+	if code, body := send("DELETE", "/v1/companies/"+id+"?version=2", "", nil); code != 200 || !strings.Contains(body, `"deleted":true`) {
+		t.Errorf("delete by version: %d %s", code, body)
+	}
+}

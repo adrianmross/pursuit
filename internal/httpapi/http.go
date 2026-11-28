@@ -117,18 +117,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /v1/billing/sync", s.billingSync)
 	mux.HandleFunc("POST /v1/billing/webhook", s.stripeWebhook)
 
-	mux.HandleFunc("GET /v1/companies", s.listCompanies)
-	mux.HandleFunc("POST /v1/companies", s.createCompany)
-	mux.HandleFunc("GET /v1/companies/{id}", s.getCompany)
 	mux.HandleFunc("GET /v1/companies/{id}/favicon", s.getCompanyFavicon)
-	mux.HandleFunc("PATCH /v1/companies/{id}", s.updateCompany)
-	mux.HandleFunc("DELETE /v1/companies/{id}", s.deleteCompany)
-
-	mux.HandleFunc("GET /v1/roles", s.listRoles)
-	mux.HandleFunc("POST /v1/roles", s.createRole)
-	mux.HandleFunc("GET /v1/roles/{id}", s.getRole)
-	mux.HandleFunc("PATCH /v1/roles/{id}", s.updateRole)
-	mux.HandleFunc("DELETE /v1/roles/{id}", s.deleteRole)
 
 	mux.HandleFunc("GET /v1/applications", s.listApps)
 	mux.HandleFunc("GET /v1/applications/by-url", s.appByURL)
@@ -579,28 +568,6 @@ func (s *Server) page(w http.ResponseWriter, r *http.Request, allow []string, fi
 	writeProjected(w, 200, obj, fields)
 }
 
-func (s *Server) listCompanies(w http.ResponseWriter, r *http.Request) {
-	s.page(w, r, []string{"limit", "cursor", "sort", "q", "fields"}, domain.CompanyFields, func(ctx context.Context, q domain.ListQuery) (any, error) {
-		return s.Svc.ListCompanies(ctx, q)
-	})
-}
-
-func (s *Server) createCompany(w http.ResponseWriter, r *http.Request) {
-	s.jsonMut(w, r, 201, domain.CompanyFields, func(ctx context.Context, body []byte) (any, error) {
-		var in service.CompanyInput
-		if err := decode(body, &in); err != nil {
-			return nil, err
-		}
-		return s.Svc.CreateCompany(ctx, in)
-	})
-}
-
-func (s *Server) getCompany(w http.ResponseWriter, r *http.Request) {
-	s.getOne(w, r, domain.CompanyFields, func(ctx context.Context, id string) (any, error) {
-		return s.Svc.GetCompany(ctx, id)
-	})
-}
-
 var faviconClient = &http.Client{Timeout: 5 * time.Second}
 
 func (s *Server) getCompanyFavicon(w http.ResponseWriter, r *http.Request) {
@@ -766,62 +733,6 @@ func faviconHost(website string) string {
 		return ""
 	}
 	return u.Host
-}
-
-func (s *Server) updateCompany(w http.ResponseWriter, r *http.Request) {
-	id := r.PathValue("id")
-	s.jsonMut(w, r, 200, domain.CompanyFields, func(ctx context.Context, body []byte) (any, error) {
-		var in service.CompanyPatch
-		if err := decode(body, &in); err != nil {
-			return nil, err
-		}
-		return s.Svc.UpdateCompany(ctx, id, in)
-	})
-}
-
-func (s *Server) deleteCompany(w http.ResponseWriter, r *http.Request) {
-	s.deleteOne(w, r, func(ctx context.Context, id string, version int) (any, error) {
-		return s.Svc.DeleteCompany(ctx, id, version)
-	})
-}
-
-func (s *Server) listRoles(w http.ResponseWriter, r *http.Request) {
-	s.page(w, r, []string{"limit", "cursor", "sort", "q", "company", "company_id", "fit", "source", "fields"}, domain.RoleFields, func(ctx context.Context, q domain.ListQuery) (any, error) {
-		return s.Svc.ListRoles(ctx, q)
-	})
-}
-
-func (s *Server) createRole(w http.ResponseWriter, r *http.Request) {
-	s.jsonMut(w, r, 201, domain.RoleFields, func(ctx context.Context, body []byte) (any, error) {
-		var in service.RoleInput
-		if err := decode(body, &in); err != nil {
-			return nil, err
-		}
-		return s.Svc.CreateRole(ctx, in)
-	})
-}
-
-func (s *Server) getRole(w http.ResponseWriter, r *http.Request) {
-	s.getOne(w, r, domain.RoleFields, func(ctx context.Context, id string) (any, error) {
-		return s.Svc.GetRole(ctx, id)
-	})
-}
-
-func (s *Server) updateRole(w http.ResponseWriter, r *http.Request) {
-	id := r.PathValue("id")
-	s.jsonMut(w, r, 200, domain.RoleFields, func(ctx context.Context, body []byte) (any, error) {
-		var in service.RolePatch
-		if err := decode(body, &in); err != nil {
-			return nil, err
-		}
-		return s.Svc.UpdateRole(ctx, id, in)
-	})
-}
-
-func (s *Server) deleteRole(w http.ResponseWriter, r *http.Request) {
-	s.deleteOne(w, r, func(ctx context.Context, id string, version int) (any, error) {
-		return s.Svc.DeleteRole(ctx, id, version)
-	})
 }
 
 func (s *Server) listInterviews(w http.ResponseWriter, r *http.Request) {
