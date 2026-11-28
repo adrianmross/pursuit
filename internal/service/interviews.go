@@ -13,31 +13,31 @@ import (
 const notesMax = 100000
 
 type InterviewInput struct {
-	Stage       string `json:"stage"`
-	Kind        string `json:"kind"`
-	Interviewer string `json:"interviewer"`
-	ScheduledAt string `json:"scheduled_at"`
+	Stage       string `json:"stage" required:"false"`
+	Kind        string `json:"kind" required:"false" maxLength:"100"`
+	Interviewer string `json:"interviewer" required:"false" maxLength:"300"`
+	ScheduledAt string `json:"scheduled_at" required:"false"`
 	// Prep is written as the document's "Prep" section.
-	Prep  string `json:"prep"`
-	Notes string `json:"notes"`
-	Done  bool   `json:"done"`
+	Prep  string `json:"prep" required:"false"`
+	Notes string `json:"notes" required:"false"`
+	Done  bool   `json:"done" required:"false"`
 }
 
 // InterviewPatch edits a round. notes replaces the whole document and needs
 // version; prep, set_question and append edit part of it and take version
 // only as an optional check. They apply in that order.
 type InterviewPatch struct {
-	Version     int                   `json:"version"`
-	Stage       *string               `json:"stage"`
-	Kind        *string               `json:"kind"`
-	Interviewer *string               `json:"interviewer"`
-	ScheduledAt *string               `json:"scheduled_at"`
-	Notes       *string               `json:"notes"`
-	Prep        *string               `json:"prep"`
-	SetQuestion *domain.RoundQuestion `json:"set_question"`
-	Append      *string               `json:"append"`
-	Done        *bool                 `json:"done"`
-	InNotes     *bool                 `json:"in_notes"`
+	Version     int                   `json:"version" required:"false"`
+	Stage       *string               `json:"stage" required:"false"`
+	Kind        *string               `json:"kind" required:"false" maxLength:"100"`
+	Interviewer *string               `json:"interviewer" required:"false" maxLength:"300"`
+	ScheduledAt *string               `json:"scheduled_at" required:"false"`
+	Notes       *string               `json:"notes" required:"false"`
+	Prep        *string               `json:"prep" required:"false"`
+	SetQuestion *domain.RoundQuestion `json:"set_question" required:"false"`
+	Append      *string               `json:"append" required:"false"`
+	Done        *bool                 `json:"done" required:"false"`
+	InNotes     *bool                 `json:"in_notes" required:"false"`
 }
 
 func (s *Service) parseWhen(raw string) (*time.Time, error) {

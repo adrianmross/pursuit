@@ -8,18 +8,18 @@ import (
 )
 
 type NoteInput struct {
-	Name string `json:"name"`
-	Body string `json:"body"`
+	Name string `json:"name" minLength:"1"`
+	Body string `json:"body" required:"false"`
 }
 
 // NotePatch edits a notes file. body replaces it and needs version; append
 // and set_question edit part of it, as on a round.
 type NotePatch struct {
-	Version     int                   `json:"version"`
-	Name        *string               `json:"name"`
-	Body        *string               `json:"body"`
-	SetQuestion *domain.RoundQuestion `json:"set_question"`
-	Append      *string               `json:"append"`
+	Version     int                   `json:"version" required:"false"`
+	Name        *string               `json:"name" required:"false"`
+	Body        *string               `json:"body" required:"false"`
+	SetQuestion *domain.RoundQuestion `json:"set_question" required:"false"`
+	Append      *string               `json:"append" required:"false"`
 }
 
 func noteName(raw string) (string, error) {

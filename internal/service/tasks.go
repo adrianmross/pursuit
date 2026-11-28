@@ -9,23 +9,23 @@ import (
 )
 
 type TaskInput struct {
-	Stage string `json:"stage"`
+	Stage string `json:"stage" required:"false"`
 	// RoundID puts the task on one round; its stage then comes from the round.
-	RoundID string `json:"round_id"`
-	Title string `json:"title"`
-	Notes string `json:"notes"`
-	DueAt string `json:"due_at"`
-	Done  bool   `json:"done"`
+	RoundID string `json:"round_id" required:"false"`
+	Title   string `json:"title" minLength:"1" maxLength:"300"`
+	Notes   string `json:"notes" required:"false" maxLength:"50000"`
+	DueAt   string `json:"due_at" required:"false"`
+	Done    bool   `json:"done" required:"false"`
 }
 
 type TaskPatch struct {
-	Version int     `json:"version"`
-	Stage   *string `json:"stage"`
-	RoundID *string `json:"round_id"`
-	Title   *string `json:"title"`
-	Notes   *string `json:"notes"`
-	DueAt   *string `json:"due_at"`
-	Done    *bool   `json:"done"`
+	Version int     `json:"version" minimum:"1" doc:"The task's version from the latest get."`
+	Stage   *string `json:"stage" required:"false"`
+	RoundID *string `json:"round_id" required:"false"`
+	Title   *string `json:"title" required:"false" minLength:"1" maxLength:"300"`
+	Notes   *string `json:"notes" required:"false" maxLength:"50000"`
+	DueAt   *string `json:"due_at" required:"false"`
+	Done    *bool   `json:"done" required:"false"`
 }
 
 func taskTitle(raw string) (string, error) {
