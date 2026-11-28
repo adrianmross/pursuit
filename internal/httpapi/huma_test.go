@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"encoding/json"
 	"net/http"
 	"strconv"
 	"strings"
@@ -276,6 +277,11 @@ func TestAccountReadsLinksAndDocumentsAreTypedOperations(t *testing.T) {
 	}
 	if code, b, _ := e.do(t, "PATCH", "/v1/features/smart_search", e.token, []byte(`{}`), nil); code != 400 {
 		t.Errorf("feature patch without enabled: %d %s", code, b)
+	}
+	// A document's text may be replaced with more than the 1MB other bodies get.
+	big, _ := json.Marshal(map[string]string{"body": strings.Repeat("a", 2<<20)})
+	if code, b, _ := e.do(t, "PATCH", "/v1/documents/nope", e.token, big, nil); code != 404 {
+		t.Errorf("2MB document body: %d %.120s", code, b)
 	}
 	if code, _ := e.json(t, "GET", "/v1/documents/nope", e.token, nil); code != 404 {
 		t.Errorf("missing document: %d", code)

@@ -577,7 +577,10 @@ func (s *Server) registerDocuments() {
 			d, err := s.Svc.GetDocument(ctx, in.ID)
 			return DocumentFile{d.ID, d.Kind, d.Filename, d.Label, d.Primary, d.ContentType, d.Body, d.CreatedAt}, err
 		})
-	humax.Mutate(s.api, s.Svc.DB, spec.Operation("PATCH", "/v1/documents/{id}", "Body {label?, primary?, body?}. primary: true makes it the main one of its kind. body replaces a text document's content (a cover letter written in place)", spec.Op{}), nil,
+	// A body replaces a text document's content, so this takes what an upload does.
+	patch := spec.Operation("PATCH", "/v1/documents/{id}", "Body {label?, primary?, body?}. primary: true makes it the main one of its kind. body replaces a text document's content (a cover letter written in place)", spec.Op{})
+	patch.MaxBodyBytes = 10 << 20
+	humax.Mutate(s.api, s.Svc.DB, patch, nil,
 		func(ctx context.Context, in *idBodyIn[service.DocumentPatch]) (service.DocumentView, error) {
 			return s.Svc.UpdateDocument(ctx, in.ID, in.Body)
 		})
