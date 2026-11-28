@@ -115,26 +115,11 @@ func (s *Server) Handler() http.Handler {
 
 	mux.HandleFunc("GET /v1/companies/{id}/favicon", s.getCompanyFavicon)
 
-	mux.HandleFunc("GET /v1/applications/by-url", s.appByURL)
-	mux.HandleFunc("POST /v1/applications/capture", s.captureApp)
 	// Rounds are the product's name for interviews; /interviews stays as an alias.
-	mux.HandleFunc("POST /v1/applications/{id}/prepare", s.prepare)
-	mux.HandleFunc("POST /v1/applications/{id}/enqueue", s.enqueue)
-	mux.HandleFunc("GET /v1/applications/{id}/artifacts", s.listArtifacts)
 	mux.HandleFunc("POST /v1/applications/{id}/artifacts", s.addArtifact)
-	mux.HandleFunc("GET /v1/applications/{id}/questions", s.listQuestions)
-	mux.HandleFunc("POST /v1/applications/{id}/check-link", s.checkOne)
 
-	mux.HandleFunc("POST /v1/approvals", s.approve)
-	mux.HandleFunc("POST /v1/approvals/reject", s.reject)
-	mux.HandleFunc("POST /v1/apply", s.applyBatch)
-	mux.HandleFunc("POST /v1/queue/claim", s.claim)
-	mux.HandleFunc("POST /v1/queue/{id}/heartbeat", s.heartbeat)
-	mux.HandleFunc("POST /v1/queue/{id}/complete", s.complete)
 
 	mux.HandleFunc("POST /v1/documents", s.addDocument)
-	mux.HandleFunc("POST /v1/applications/{id}/documents", s.useDocument)
-	mux.HandleFunc("GET /v1/applications/{id}/compare", s.compareDocuments)
 	mux.HandleFunc("GET /v1/cron/links", s.cronLinks)
 
 	mux.HandleFunc("GET /v1/events", s.listEvents)
@@ -687,29 +672,6 @@ func faviconHost(website string) string {
 	return u.Host
 }
 
-func (s *Server) appByURL(w http.ResponseWriter, r *http.Request) {
-	if _, err := query(r, "url"); err != nil {
-		writeErr(w, err)
-		return
-	}
-	app, err := s.Svc.ApplicationByPostingURL(r.Context(), r.URL.Query().Get("url"))
-	if err != nil {
-		writeErr(w, err)
-		return
-	}
-	writeJSON(w, 200, app)
-}
-
-func (s *Server) captureApp(w http.ResponseWriter, r *http.Request) {
-	s.jsonMut(w, r, 200, nil, func(ctx context.Context, body []byte) (any, error) {
-		var in service.ApplicationInput
-		if err := decode(body, &in); err != nil {
-			return nil, err
-		}
-		return s.Svc.CapturePosting(ctx, in)
-	})
-}
-
 func (s *Server) listEvents(w http.ResponseWriter, r *http.Request) {
 	q, err := query(r, "limit", "cursor", "sort", "application_id", "after", "wait_ms", "fields")
 	if err != nil {
@@ -836,94 +798,6 @@ func (s *Server) exportJSON(w http.ResponseWriter, r *http.Request) {
 	writeProjected(w, 200, doc, nil)
 }
 
-func (s *Server) prepare(w http.ResponseWriter, r *http.Request) {
-	if _, err := query(r, "dry_run", "worker"); err != nil {
-		writeErr(w, err)
-		return
-	}
-	id := r.PathValue("id")
-	worker := r.URL.Query().Get("worker")
-	s.mutate(w, r, 200, nil, []byte(id+worker), func(ctx context.Context) (any, error) {
-		return s.Svc.Prepare(ctx, id, worker)
-	})
-}
-
-func (s *Server) enqueue(w http.ResponseWriter, r *http.Request) {
-	id := r.PathValue("id")
-	s.jsonMut(w, r, 200, nil, func(ctx context.Context, body []byte) (any, error) {
-		var in struct {
-			Kind string `json:"kind"`
-		}
-		if len(bytes.TrimSpace(body)) > 0 {
-			if err := decode(body, &in); err != nil {
-				return nil, err
-			}
-		}
-		if in.Kind == "" {
-			in.Kind = "prepare"
-		}
-		return s.Svc.Enqueue(ctx, id, in.Kind)
-	})
-}
-
-func (s *Server) approve(w http.ResponseWriter, r *http.Request) {
-	s.jsonMut(w, r, 200, nil, func(ctx context.Context, body []byte) (any, error) {
-		var in struct {
-			IDs  []string `json:"ids"`
-			Note string   `json:"note"`
-		}
-		if err := decode(body, &in); err != nil {
-			return nil, err
-		}
-		return s.Svc.Approve(ctx, in.IDs, in.Note)
-	})
-}
-
-func (s *Server) reject(w http.ResponseWriter, r *http.Request) {
-	s.jsonMut(w, r, 200, nil, func(ctx context.Context, body []byte) (any, error) {
-		var in struct {
-			IDs  []string `json:"ids"`
-			Note string   `json:"note"`
-		}
-		if err := decode(body, &in); err != nil {
-			return nil, err
-		}
-		return s.Svc.Reject(ctx, in.IDs, in.Note)
-	})
-}
-
-func (s *Server) applyBatch(w http.ResponseWriter, r *http.Request) {
-	s.jsonMut(w, r, 200, nil, func(ctx context.Context, body []byte) (any, error) {
-		var in struct {
-			Prepare bool   `json:"prepare"`
-			Async   bool   `json:"async"`
-			Status  string `json:"status"`
-			Company string `json:"company"`
-			Stale   bool   `json:"stale"`
-			Q       string `json:"q"`
-		}
-		if err := decode(body, &in); err != nil {
-			return nil, err
-		}
-		mode := "async"
-		if in.Prepare {
-			mode = "prepare"
-		}
-		if in.Prepare && in.Async {
-			return nil, domain.Validation("choose prepare or async").WithHint("pass only one of prepare or async")
-		}
-		q := domain.ListQuery{Company: in.Company, Q: in.Q, Stale: in.Stale}
-		if in.Status != "" {
-			st, err := domain.ParseStatus(in.Status)
-			if err != nil {
-				return nil, err
-			}
-			q.Status = []string{st}
-		}
-		return s.Svc.ApplyBatch(ctx, q, mode)
-	})
-}
-
 // batch runs each sub-request through the same routes as a direct call, as
 // the same actor, so scopes, validation, idempotency, and dry-run all apply
 // per item.
@@ -933,52 +807,6 @@ func (s *Server) batch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpx.Batch(s.mux, w, r, body, func(path string) bool { return isPublic(path) || isCron(path) })
-}
-
-func (s *Server) claim(w http.ResponseWriter, r *http.Request) {
-	s.jsonMut(w, r, 200, nil, func(ctx context.Context, body []byte) (any, error) {
-		var in struct {
-			Worker string `json:"worker"`
-		}
-		if err := decode(body, &in); err != nil {
-			return nil, err
-		}
-		return s.Svc.Claim(ctx, in.Worker)
-	})
-}
-
-func (s *Server) heartbeat(w http.ResponseWriter, r *http.Request) {
-	id := r.PathValue("id")
-	s.jsonMut(w, r, 200, nil, func(ctx context.Context, body []byte) (any, error) {
-		var in struct {
-			Worker string `json:"worker"`
-		}
-		if err := decode(body, &in); err != nil {
-			return nil, err
-		}
-		return s.Svc.Heartbeat(ctx, id, in.Worker)
-	})
-}
-
-func (s *Server) complete(w http.ResponseWriter, r *http.Request) {
-	id := r.PathValue("id")
-	s.jsonMut(w, r, 200, nil, func(ctx context.Context, body []byte) (any, error) {
-		var in struct {
-			Worker string `json:"worker"`
-			Status string `json:"status"`
-			Note   string `json:"note"`
-		}
-		if err := decode(body, &in); err != nil {
-			return nil, err
-		}
-		return s.Svc.CompleteWork(ctx, id, in.Worker, in.Status, in.Note)
-	})
-}
-
-func (s *Server) listArtifacts(w http.ResponseWriter, r *http.Request) {
-	httpx.PageSlice(w, r, nil, func(ctx context.Context) ([]service.ArtifactView, error) {
-		return s.Svc.ListArtifacts(ctx, r.PathValue("id"))
-	})
 }
 
 func (s *Server) addArtifact(w http.ResponseWriter, r *http.Request) {
@@ -1064,23 +892,6 @@ func (s *Server) addDocument(w http.ResponseWriter, r *http.Request) {
 			return nil, err
 		}
 		return s.Svc.AddDocument(ctx, up.Kind, up.Filename, up.ContentType, up.Label, up.Body)
-	})
-}
-
-func (s *Server) listQuestions(w http.ResponseWriter, r *http.Request) {
-	httpx.PageSlice(w, r, nil, func(ctx context.Context) ([]service.QuestionView, error) {
-		return s.Svc.ListQuestions(ctx, r.PathValue("id"))
-	})
-}
-
-func (s *Server) checkOne(w http.ResponseWriter, r *http.Request) {
-	if _, err := query(r, "dry_run"); err != nil {
-		writeErr(w, err)
-		return
-	}
-	id := r.PathValue("id")
-	s.mutate(w, r, 200, nil, []byte(id), func(ctx context.Context) (any, error) {
-		return s.Svc.CheckApplicationLink(ctx, id)
 	})
 }
 
