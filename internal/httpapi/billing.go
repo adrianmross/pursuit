@@ -2,41 +2,11 @@ package httpapi
 
 import (
 	"bytes"
-	"context"
 	"io"
 	"net/http"
 
 	"github.com/pursuit/pursuit/internal/domain"
-	"github.com/pursuit/pursuit/internal/service"
 )
-
-func (s *Server) listFeatures(w http.ResponseWriter, r *http.Request) {
-	out, err := s.Svc.ListFeatures(r.Context())
-	if err != nil {
-		writeErr(w, err)
-		return
-	}
-	writeJSON(w, 200, map[string]any{"data": out})
-}
-
-func (s *Server) updateFeature(w http.ResponseWriter, r *http.Request) {
-	s.jsonMut(w, r, 200, nil, func(ctx context.Context, body []byte) (any, error) {
-		var in service.FeaturePatch
-		if err := decode(body, &in); err != nil {
-			return nil, err
-		}
-		return s.Svc.SetFeature(ctx, r.PathValue("id"), in)
-	})
-}
-
-func (s *Server) getBilling(w http.ResponseWriter, r *http.Request) {
-	out, err := s.Svc.Billing(r.Context())
-	if err != nil {
-		writeErr(w, err)
-		return
-	}
-	writeJSON(w, 200, out)
-}
 
 func (s *Server) billingCheckout(w http.ResponseWriter, r *http.Request) {
 	var in struct {

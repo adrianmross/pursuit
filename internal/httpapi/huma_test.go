@@ -249,3 +249,34 @@ func TestRoundsTasksAndNotesAreTypedOperations(t *testing.T) {
 		t.Errorf("compiled notes: %d %v", code, compiled)
 	}
 }
+
+// TestAccountReadsLinksAndDocumentsAreTypedOperations covers the reads that
+// take no query, a write whose body is optional, and the postings filters.
+func TestAccountReadsLinksAndDocumentsAreTypedOperations(t *testing.T) {
+	e := newEnv(t)
+	for _, path := range []string{"/v1/features", "/v1/caps", "/v1/profile", "/v1/billing", "/v1/documents", "/v1/questions?q=x&limit=5", "/v1/links?status=LIVE&changed=false"} {
+		if code, body := e.json(t, "GET", path, e.token, nil); code != 200 {
+			t.Errorf("GET %s: %d %v", path, code, body)
+		}
+	}
+	for _, path := range []string{"/v1/caps?nope=1", "/v1/profile?fields=id", "/v1/links?status=gone", "/v1/links?attention=true&changed=true", "/v1/links?changed=maybe", "/v1/answers/similar?limit=0"} {
+		if code, body := e.json(t, "GET", path, e.token, nil); code != 400 {
+			t.Errorf("GET %s: %d %v", path, code, body)
+		}
+	}
+	if code, feats := e.json(t, "GET", "/v1/features", e.token, nil); code != 200 || len(feats["data"].([]any)) == 0 || feats["page"] != nil {
+		t.Errorf("features: %d %v", code, feats)
+	}
+	// The sweep takes no body, an empty object, or an owner.
+	for _, body := range []string{"", "{}", `{"owner":"me"}`} {
+		if code, b, _ := e.do(t, "POST", "/v1/links/check?dry_run=true", e.token, []byte(body), nil); code != 200 {
+			t.Errorf("sweep with body %q: %d %s", body, code, b)
+		}
+	}
+	if code, b, _ := e.do(t, "PATCH", "/v1/features/smart_search", e.token, []byte(`{}`), nil); code != 400 {
+		t.Errorf("feature patch without enabled: %d %s", code, b)
+	}
+	if code, _ := e.json(t, "GET", "/v1/documents/nope", e.token, nil); code != 404 {
+		t.Errorf("missing document: %d", code)
+	}
+}

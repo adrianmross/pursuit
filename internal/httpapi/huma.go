@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/adrianmross/appkit/httpx"
 	"github.com/adrianmross/appkit/humax"
 	"github.com/adrianmross/appkit/paging"
 	"github.com/danielgtaylor/huma/v2"
@@ -41,6 +42,9 @@ func (s *Server) registerAPI(mux *http.ServeMux) {
 	s.registerRounds()
 	s.registerTasks()
 	s.registerNotes()
+	s.registerAccountReads()
+	s.registerLinks()
+	s.registerDocuments()
 }
 
 // The inputs most operations share: a JSON body, a record named in the path,
@@ -401,6 +405,175 @@ func (s *Server) registerNotes() {
 			return s.Svc.UpdateNote(ctx, in.ID, in.Body)
 		})
 	s.versionedDelete(spec.Operation("DELETE", "/v1/notes/{id}", "Delete a notes file; version query or If-Match", spec.Op{}), s.Svc.DeleteNote)
+}
+
+// A list answered whole under "data", with no page.
+type (
+	FeatureList struct {
+		Data []service.FeatureView `json:"data"`
+	}
+	MatchList struct {
+		Data []service.Match `json:"data"`
+	}
+	Caps struct {
+		Data []sqlstore.CompanyCap `json:"data"`
+	}
+)
+
+// registerAccountReads adds what describes the signed-in user: features,
+// plan, profile, caps, and the two searches over their own writing.
+func (s *Server) registerAccountReads() {
+	humax.Get(s.api, spec.Operation("GET", "/v1/features", "Every feature with configured (this server is set up for it), entitled (your plan includes it, always true without billing), enabled (your on/off; experimental ones start off) and available (all three)", spec.Op{}), nil,
+		func(ctx context.Context, _ *humax.Fields) (FeatureList, error) {
+			out, err := s.Svc.ListFeatures(ctx)
+			return FeatureList{out}, err
+		})
+	humax.Mutate(s.api, s.Svc.DB, spec.Operation("PATCH", "/v1/features/{id}", "Turn a feature on or off for yourself. body {enabled}. an endpoint behind a feature answers 403 feature_unavailable with details.reason not_configured, not_entitled or disabled", spec.Op{}), nil,
+		func(ctx context.Context, in *idBodyIn[service.FeaturePatch]) (service.FeatureView, error) {
+			return s.Svc.SetFeature(ctx, in.ID, in.Body)
+		})
+	humax.Get(s.api, spec.Operation("GET", "/v1/billing", "Your plan: enabled (this server sells plans), status (Stripe subscription status or none), active, current_period_end, cancel_at_period_end, entitlements", spec.Op{}), nil,
+		func(ctx context.Context, _ *humax.Fields) (service.BillingView, error) {
+			return s.Svc.Billing(ctx)
+		})
+	humax.Get(s.api, spec.Operation("GET", "/v1/profile", "Get the applicant profile. Standing answers as a map, for the browser extension", spec.Op{}), nil,
+		func(ctx context.Context, _ *humax.Fields) (service.ProfileView, error) {
+			return s.Svc.ApplicantProfile(ctx)
+		})
+	humax.Get(s.api, spec.Operation("GET", "/v1/caps", "List company caps. Per-company application limits", spec.Op{CLI: "pursuit caps"}), nil,
+		func(ctx context.Context, _ *humax.Fields) (Caps, error) {
+			rows, err := s.Svc.ListCaps(ctx)
+			return Caps{rows}, err
+		})
+	humax.Get(s.api, spec.Operation("GET", "/v1/questions", "The question bank: every question in every round's notes, newest round first, with round_id, application_id, company, title, stage and kind. q filters prompt, answer, company and title; limit, cursor, fields", spec.Op{CLI: "pursuit questions list --q migration"}), domain.BankQuestionFields,
+		func(ctx context.Context, in *struct {
+			SliceIn
+			Q string `query:"q" doc:"Filters prompt, answer, company and title."`
+		}) (domain.Page[domain.BankQuestion], error) {
+			rows, err := s.Svc.ListRoundQuestions(ctx, in.Q)
+			return pageSlice(in.SliceIn, rows, err)
+		})
+	humax.Get(s.api, spec.Operation("GET", "/v1/answers/similar", "Smart search: saved answers, interview rounds' prep and notes, and text documents close in meaning to q, best first. [{source (answer, round, document), source_id, title, snippet, score 0-1, link, answer}]. limit (default 10, max 50). needs the smart_search feature: 403 feature_unavailable otherwise", spec.Op{}), nil,
+		func(ctx context.Context, in *struct {
+			humax.Fields
+			Q     string `query:"q" doc:"The text to search by meaning."`
+			Limit int    `query:"limit" minimum:"1" doc:"How many matches, 10 by default and 50 at most."`
+		}) (MatchList, error) {
+			out, err := s.Svc.Similar(ctx, in.Q, in.Limit)
+			return MatchList{out}, err
+		})
+}
+
+// SweepInput names who runs a check of every posting.
+type SweepInput struct {
+	Owner string `json:"owner" required:"false" doc:"Who holds the sweep; your token's name by default."`
+}
+
+func (s *Server) registerLinks() {
+	humax.Get(s.api, spec.Operation("GET", "/v1/links", "List postings. Every checked posting. attention=true returns closed or changed ones and cannot be combined with status or changed", spec.Op{CLI: "pursuit links --fields company,title,status,detail"}), domain.LinkFields,
+		func(ctx context.Context, in *struct {
+			humax.Fields
+			Limit  int    `query:"limit" minimum:"1" maximum:"200" doc:"Page size, 1 to 200."`
+			Cursor string `query:"cursor" doc:"page.next_cursor from the previous page, unchanged."`
+			Sort   string `query:"sort" doc:"A field name, with an optional leading - for descending."`
+			// The three filters stay text so they read as before: any case, and
+			// the boolean spellings httpx.BoolParam takes.
+			Status    string `query:"status" doc:"live, closed, or unknown."`
+			Changed   string `query:"changed" doc:"true or false: only postings whose page changed, or did not."`
+			Attention string `query:"attention" doc:"true returns only closed or changed postings."`
+		}) (domain.Page[domain.LinkHealth], error) {
+			none := domain.Page[domain.LinkHealth]{}
+			lq, err := (&ListIn{Limit: in.Limit, Cursor: in.Cursor, Sort: in.Sort}).query()
+			if err != nil {
+				return none, err
+			}
+			switch status := strings.ToLower(strings.TrimSpace(in.Status)); status {
+			case "", domain.LinkLive, domain.LinkClosed, domain.LinkUnknown:
+				lq.LinkStatus = status
+			default:
+				return none, domain.Validation("invalid link status %q", in.Status).WithHint("status is live, closed, or unknown")
+			}
+			if lq.Attention, err = httpx.BoolParam(in.Attention, "attention"); err != nil {
+				return none, err
+			}
+			if in.Changed != "" {
+				v, err := httpx.BoolParam(in.Changed, "changed")
+				if err != nil {
+					return none, err
+				}
+				lq.Changed = &v
+			}
+			if lq.Attention && (lq.LinkStatus != "" || lq.Changed != nil) {
+				return none, domain.Validation("attention cannot be combined with status or changed").WithHint("pass attention=true, or filter by status and changed")
+			}
+			return s.Svc.ListLinks(ctx, lq)
+		})
+	humax.Mutate(s.api, s.Svc.DB, spec.Operation("POST", "/v1/links/check", "Check all postings. Sweeps every posting. one replica holds the advisory lock", spec.Op{CLI: "pursuit check-links --all"}), nil,
+		func(ctx context.Context, in *struct {
+			humax.Write
+			Body *SweepInput
+		}) (service.CheckReport, error) {
+			owner := ""
+			if in.Body != nil {
+				owner = in.Body.Owner
+			}
+			if a, ok := domain.ActorFrom(ctx); ok && owner == "" {
+				owner = a.Name
+			}
+			return s.Svc.SweepOnce(ctx, owner)
+		})
+}
+
+// DocumentFile and ArtifactFile are a stored file with its body; a binary
+// body is base64.
+type (
+	DocumentFile struct {
+		ID          string `json:"id"`
+		Kind        string `json:"kind"`
+		Filename    string `json:"filename"`
+		Label       string `json:"label"`
+		Primary     bool   `json:"primary"`
+		ContentType string `json:"content_type"`
+		Body        string `json:"body"`
+		CreatedAt   string `json:"created_at"`
+	}
+	ArtifactFile struct {
+		ID            string `json:"id"`
+		ApplicationID string `json:"application_id"`
+		Kind          string `json:"kind"`
+		Filename      string `json:"filename"`
+		ContentType   string `json:"content_type"`
+		Body          string `json:"body"`
+		CreatedAt     string `json:"created_at"`
+	}
+)
+
+// registerDocuments adds the JSON routes of documents and artifacts. The
+// uploads stay plain handlers: they also take multipart.
+func (s *Server) registerDocuments() {
+	humax.Get(s.api, spec.Operation("GET", "/v1/documents", "List user documents: base_resume, cover_letter, other. limit, cursor; no limit returns all", spec.Op{CLI: "pursuit documents list"}), nil,
+		func(ctx context.Context, in *SliceIn) (domain.Page[service.DocumentView], error) {
+			rows, err := s.Svc.ListDocuments(ctx)
+			return pageSlice(*in, rows, err)
+		})
+	humax.Get(s.api, spec.Operation("GET", "/v1/documents/{id}", "Document with body, label and primary; binary bodies are base64", spec.Op{CLI: "pursuit documents get DOCUMENT_ID"}), nil,
+		func(ctx context.Context, in *idIn) (DocumentFile, error) {
+			d, err := s.Svc.GetDocument(ctx, in.ID)
+			return DocumentFile{d.ID, d.Kind, d.Filename, d.Label, d.Primary, d.ContentType, d.Body, d.CreatedAt}, err
+		})
+	humax.Mutate(s.api, s.Svc.DB, spec.Operation("PATCH", "/v1/documents/{id}", "Body {label?, primary?, body?}. primary: true makes it the main one of its kind. body replaces a text document's content (a cover letter written in place)", spec.Op{}), nil,
+		func(ctx context.Context, in *idBodyIn[service.DocumentPatch]) (service.DocumentView, error) {
+			return s.Svc.UpdateDocument(ctx, in.ID, in.Body)
+		})
+	humax.Mutate(s.api, s.Svc.DB, spec.Operation("DELETE", "/v1/documents/{id}", "Delete a document", spec.Op{CLI: "pursuit documents delete DOCUMENT_ID"}), nil,
+		func(ctx context.Context, in *idWrite) (domain.Deleted, error) {
+			return s.Svc.DeleteDocument(ctx, in.ID)
+		})
+	humax.Get(s.api, spec.Operation("GET", "/v1/artifacts/{id}", "Get an artifact. Includes the body", spec.Op{CLI: "pursuit artifacts get ARTIFACT_ID"}), nil,
+		func(ctx context.Context, in *idIn) (ArtifactFile, error) {
+			a, err := s.Svc.GetArtifact(ctx, in.ID)
+			return ArtifactFile{a.ID, a.ApplicationID, a.Kind, a.Filename, a.ContentType, a.Body, a.CreatedAt}, err
+		})
 }
 
 // Document is the OpenAPI description served at /openapi.json: the routes

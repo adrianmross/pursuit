@@ -149,9 +149,9 @@ func (s *Service) GetDocument(ctx context.Context, id string) (sqlstore.Document
 // DocumentPatch renames a document, makes it the main one of its kind, or
 // replaces a text document's content (a cover letter written in place).
 type DocumentPatch struct {
-	Label   *string `json:"label"`
-	Primary *bool   `json:"primary"`
-	Body    *string `json:"body"`
+	Label   *string `json:"label" required:"false" maxLength:"120"`
+	Primary *bool   `json:"primary" required:"false"`
+	Body    *string `json:"body" required:"false"`
 }
 
 func (s *Service) UpdateDocument(ctx context.Context, id string, in DocumentPatch) (DocumentView, error) {

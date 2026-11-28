@@ -60,22 +60,6 @@
           "type": "boolean"
         }
       },
-      "attention": {
-        "description": "Only closed or changed postings.",
-        "in": "query",
-        "name": "attention",
-        "schema": {
-          "type": "boolean"
-        }
-      },
-      "changed": {
-        "description": "Only postings whose page changed, or did not.",
-        "in": "query",
-        "name": "changed",
-        "schema": {
-          "type": "boolean"
-        }
-      },
       "client_id": {
         "description": "OAuth client ID.",
         "in": "query",
@@ -179,19 +163,6 @@
           "maximum": 200,
           "minimum": 1,
           "type": "integer"
-        }
-      },
-      "link_status": {
-        "description": "live, closed, or unknown.",
-        "in": "query",
-        "name": "status",
-        "schema": {
-          "enum": [
-            "live",
-            "closed",
-            "unknown"
-          ],
-          "type": "string"
         }
       },
       "q": {
@@ -835,7 +806,17 @@
         "type": "object"
       },
       "ArtifactFile": {
+        "additionalProperties": false,
         "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/ArtifactFile.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
           "application_id": {
             "type": "string"
           },
@@ -1018,9 +999,10 @@
         "type": "object"
       },
       "BankQuestion": {
+        "additionalProperties": false,
         "properties": {
-          "RoundQuestion": {
-            "$ref": "#/components/schemas/RoundQuestion"
+          "answer": {
+            "type": "string"
           },
           "application_id": {
             "type": "string"
@@ -1029,6 +1011,9 @@
             "type": "string"
           },
           "kind": {
+            "type": "string"
+          },
+          "prompt": {
             "type": "string"
           },
           "round_id": {
@@ -1046,14 +1031,15 @@
           }
         },
         "required": [
-          "RoundQuestion",
           "round_id",
           "application_id",
           "company",
           "title",
           "stage",
           "kind",
-          "updated_at"
+          "updated_at",
+          "prompt",
+          "answer"
         ],
         "type": "object"
       },
@@ -1139,7 +1125,17 @@
         "type": "object"
       },
       "BillingView": {
+        "additionalProperties": false,
         "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/BillingView.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
           "active": {
             "type": "boolean"
           },
@@ -1162,7 +1158,10 @@
             "items": {
               "$ref": "#/components/schemas/Entitlement"
             },
-            "type": "array"
+            "type": [
+              "array",
+              "null"
+            ]
           },
           "status": {
             "type": "string"
@@ -1183,12 +1182,25 @@
         "type": "object"
       },
       "Caps": {
+        "additionalProperties": false,
         "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/Caps.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
           "data": {
             "items": {
               "$ref": "#/components/schemas/CompanyCap"
             },
-            "type": "array"
+            "type": [
+              "array",
+              "null"
+            ]
           }
         },
         "required": [
@@ -1212,15 +1224,29 @@
         "type": "object"
       },
       "CheckReport": {
+        "additionalProperties": false,
         "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/CheckReport.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
           "checked": {
+            "format": "int64",
             "type": "integer"
           },
           "results": {
             "items": {
               "$ref": "#/components/schemas/LinkCheckView"
             },
-            "type": "array"
+            "type": [
+              "array",
+              "null"
+            ]
           }
         },
         "required": [
@@ -1383,6 +1409,7 @@
         "type": "object"
       },
       "CompanyCap": {
+        "additionalProperties": false,
         "properties": {
           "company": {
             "type": "string"
@@ -1391,12 +1418,14 @@
             "type": "string"
           },
           "max": {
+            "format": "int64",
             "type": "integer"
           },
           "mode": {
             "type": "string"
           },
           "window_days": {
+            "format": "int64",
             "type": "integer"
           }
         },
@@ -1697,7 +1726,17 @@
         "type": "object"
       },
       "DocumentFile": {
+        "additionalProperties": false,
         "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/DocumentFile.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
           "body": {
             "type": "string"
           },
@@ -1727,16 +1766,26 @@
           "id",
           "kind",
           "filename",
-          "content_type",
           "label",
           "primary",
+          "content_type",
           "body",
           "created_at"
         ],
         "type": "object"
       },
       "DocumentPatch": {
+        "additionalProperties": false,
         "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/DocumentPatch.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
           "body": {
             "type": [
               "string",
@@ -1744,6 +1793,7 @@
             ]
           },
           "label": {
+            "maxLength": 120,
             "type": [
               "string",
               "null"
@@ -1759,7 +1809,17 @@
         "type": "object"
       },
       "DocumentView": {
+        "additionalProperties": false,
         "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/DocumentView.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
           "content_type": {
             "type": "string"
           },
@@ -1782,6 +1842,7 @@
             "type": "boolean"
           },
           "size": {
+            "format": "int64",
             "type": "integer"
           },
           "storage": {
@@ -1810,6 +1871,7 @@
         "type": "object"
       },
       "Entitlement": {
+        "additionalProperties": false,
         "properties": {
           "feature": {
             "type": "string"
@@ -1943,8 +2005,45 @@
         ],
         "type": "object"
       },
-      "FeaturePatch": {
+      "FeatureList": {
+        "additionalProperties": false,
         "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/FeatureList.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/FeatureView"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "FeaturePatch": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/FeaturePatch.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
           "enabled": {
             "type": [
               "boolean",
@@ -1952,10 +2051,23 @@
             ]
           }
         },
+        "required": [
+          "enabled"
+        ],
         "type": "object"
       },
       "FeatureView": {
+        "additionalProperties": false,
         "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/FeatureView.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
           "available": {
             "type": "boolean"
           },
@@ -2138,6 +2250,7 @@
         "type": "object"
       },
       "LinkCheckView": {
+        "additionalProperties": false,
         "properties": {
           "changed": {
             "type": "boolean"
@@ -2146,6 +2259,7 @@
             "type": "string"
           },
           "http_status": {
+            "format": "int64",
             "type": "integer"
           },
           "posting_url": {
@@ -2169,6 +2283,7 @@
         "type": "object"
       },
       "LinkHealth": {
+        "additionalProperties": false,
         "properties": {
           "application_id": {
             "type": "string"
@@ -2186,6 +2301,7 @@
             "type": "string"
           },
           "http_status": {
+            "format": "int64",
             "type": "integer"
           },
           "posting_url": {
@@ -2216,6 +2332,7 @@
         "type": "object"
       },
       "Match": {
+        "additionalProperties": false,
         "properties": {
           "answer": {
             "type": "string"
@@ -2224,6 +2341,7 @@
             "type": "string"
           },
           "score": {
+            "format": "double",
             "type": "number"
           },
           "snippet": {
@@ -2245,6 +2363,33 @@
           "title",
           "snippet",
           "score"
+        ],
+        "type": "object"
+      },
+      "MatchList": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/MatchList.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/Match"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "data"
         ],
         "type": "object"
       },
@@ -2465,6 +2610,37 @@
         ],
         "type": "object"
       },
+      "PageBankQuestion": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/PageBankQuestion.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/BankQuestion"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "page": {
+            "$ref": "#/components/schemas/PageMeta"
+          }
+        },
+        "required": [
+          "data",
+          "page"
+        ],
+        "type": "object"
+      },
       "PageCompany": {
         "additionalProperties": false,
         "properties": {
@@ -2511,6 +2687,68 @@
           "data": {
             "items": {
               "$ref": "#/components/schemas/CustomField"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "page": {
+            "$ref": "#/components/schemas/PageMeta"
+          }
+        },
+        "required": [
+          "data",
+          "page"
+        ],
+        "type": "object"
+      },
+      "PageDocumentView": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/PageDocumentView.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentView"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "page": {
+            "$ref": "#/components/schemas/PageMeta"
+          }
+        },
+        "required": [
+          "data",
+          "page"
+        ],
+        "type": "object"
+      },
+      "PageLinkHealth": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/PageLinkHealth.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/LinkHealth"
             },
             "type": [
               "array",
@@ -2840,15 +3078,22 @@
         "type": "object"
       },
       "ProfileView": {
+        "additionalProperties": false,
         "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/ProfileView.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
           "answers": {
             "additionalProperties": {
               "type": "string"
             },
-            "type": [
-              "object",
-              "null"
-            ]
+            "type": "object"
           }
         },
         "required": [
@@ -3515,8 +3760,19 @@
         "type": "object"
       },
       "SweepInput": {
+        "additionalProperties": false,
         "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/SweepInput.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
           "owner": {
+            "description": "Who holds the sweep; your token's name by default.",
             "type": "string"
           }
         },
@@ -4363,10 +4619,42 @@
         "operationId": "smartSearchSavedAnswersInterviewRoundsPrepAndNotesAndTextDocumentsCloseInMeaningToQBestFirst",
         "parameters": [
           {
-            "$ref": "#/components/parameters/q"
+            "description": "Keep only these fields of the object, or of each item of a page.",
+            "explode": false,
+            "in": "query",
+            "name": "fields",
+            "schema": {
+              "description": "Keep only these fields of the object, or of each item of a page.",
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            }
           },
           {
-            "$ref": "#/components/parameters/limit"
+            "description": "The text to search by meaning.",
+            "explode": false,
+            "in": "query",
+            "name": "q",
+            "schema": {
+              "description": "The text to search by meaning.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "How many matches, 10 by default and 50 at most.",
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "description": "How many matches, 10 by default and 50 at most.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -4374,22 +4662,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "properties": {
-                    "data": {
-                      "items": {
-                        "$ref": "#/components/schemas/Match"
-                      },
-                      "type": "array"
-                    },
-                    "page": {
-                      "$ref": "#/components/schemas/PageMeta"
-                    }
-                  },
-                  "required": [
-                    "data",
-                    "page"
-                  ],
-                  "type": "object"
+                  "$ref": "#/components/schemas/MatchList"
                 }
               }
             },
@@ -7248,6 +7521,22 @@
         "operationId": "getArtifact",
         "parameters": [
           {
+            "description": "Keep only these fields of the object, or of each item of a page.",
+            "explode": false,
+            "in": "query",
+            "name": "fields",
+            "schema": {
+              "description": "Keep only these fields of the object, or of each item of a page.",
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            }
+          },
+          {
             "in": "path",
             "name": "id",
             "required": true,
@@ -7266,6 +7555,9 @@
               }
             },
             "description": "OK"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
@@ -8027,6 +8319,24 @@
     "/v1/billing": {
       "get": {
         "operationId": "yourPlanEnabledThisServerSellsPlansStatusStripeSubscriptionStatusOrNoneActiveCurrentperiodendCancelatperiodendEntitlements",
+        "parameters": [
+          {
+            "description": "Keep only these fields of the object, or of each item of a page.",
+            "explode": false,
+            "in": "query",
+            "name": "fields",
+            "schema": {
+              "description": "Keep only these fields of the object, or of each item of a page.",
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -8037,6 +8347,9 @@
               }
             },
             "description": "OK"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
@@ -8220,6 +8533,24 @@
       "get": {
         "description": "Per-company application limits.",
         "operationId": "listCompanyCaps",
+        "parameters": [
+          {
+            "description": "Keep only these fields of the object, or of each item of a page.",
+            "explode": false,
+            "in": "query",
+            "name": "fields",
+            "schema": {
+              "description": "Keep only these fields of the object, or of each item of a page.",
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -8230,6 +8561,9 @@
               }
             },
             "description": "OK"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
@@ -8931,10 +9265,43 @@
         "operationId": "listUserDocumentsBaseresumeCoverletterOther",
         "parameters": [
           {
-            "$ref": "#/components/parameters/limit"
+            "description": "Keep only these fields of the object, or of each item of a page.",
+            "explode": false,
+            "in": "query",
+            "name": "fields",
+            "schema": {
+              "description": "Keep only these fields of the object, or of each item of a page.",
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            }
           },
           {
-            "$ref": "#/components/parameters/cursor"
+            "description": "Page size, 1 to 200. Without it the list returns every row.",
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "description": "Page size, 1 to 200. Without it the list returns every row.",
+              "format": "int64",
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "page.next_cursor from the previous page, unchanged.",
+            "explode": false,
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "description": "page.next_cursor from the previous page, unchanged.",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -8942,22 +9309,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "properties": {
-                    "data": {
-                      "items": {
-                        "$ref": "#/components/schemas/DocumentView"
-                      },
-                      "type": "array"
-                    },
-                    "page": {
-                      "$ref": "#/components/schemas/PageMeta"
-                    }
-                  },
-                  "required": [
-                    "data",
-                    "page"
-                  ],
-                  "type": "object"
+                  "$ref": "#/components/schemas/PageDocumentView"
                 }
               }
             },
@@ -9079,18 +9431,57 @@
         "operationId": "deleteDocument",
         "parameters": [
           {
+            "description": "Keep only these fields of the object, or of each item of a page.",
+            "explode": false,
+            "in": "query",
+            "name": "fields",
+            "schema": {
+              "description": "Keep only these fields of the object, or of each item of a page.",
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            }
+          },
+          {
+            "description": "Run the write and roll it back; the answer is {dry_run, hint, data}.",
+            "explode": false,
+            "in": "query",
+            "name": "dry_run",
+            "schema": {
+              "description": "Run the write and roll it back; the answer is {dry_run, hint, data}.",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "true or 1, as dry_run=true.",
+            "in": "header",
+            "name": "X-Dry-Run",
+            "schema": {
+              "description": "true or 1, as dry_run=true.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A repeat of the same request with the same key replays the first answer.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "description": "A repeat of the same request with the same key replays the first answer.",
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
             "in": "path",
             "name": "id",
             "required": true,
             "schema": {
               "type": "string"
             }
-          },
-          {
-            "$ref": "#/components/parameters/IdempotencyKey"
-          },
-          {
-            "$ref": "#/components/parameters/DryRun"
           }
         ],
         "responses": {
@@ -9103,6 +9494,9 @@
               }
             },
             "description": "OK"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
@@ -9141,6 +9535,22 @@
         "operationId": "documentWithBodyLabelAndPrimary",
         "parameters": [
           {
+            "description": "Keep only these fields of the object, or of each item of a page.",
+            "explode": false,
+            "in": "query",
+            "name": "fields",
+            "schema": {
+              "description": "Keep only these fields of the object, or of each item of a page.",
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            }
+          },
+          {
             "in": "path",
             "name": "id",
             "required": true,
@@ -9159,6 +9569,9 @@
               }
             },
             "description": "OK"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
@@ -9197,18 +9610,57 @@
         "operationId": "bodyLabelPrimaryBody",
         "parameters": [
           {
+            "description": "Keep only these fields of the object, or of each item of a page.",
+            "explode": false,
+            "in": "query",
+            "name": "fields",
+            "schema": {
+              "description": "Keep only these fields of the object, or of each item of a page.",
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            }
+          },
+          {
+            "description": "Run the write and roll it back; the answer is {dry_run, hint, data}.",
+            "explode": false,
+            "in": "query",
+            "name": "dry_run",
+            "schema": {
+              "description": "Run the write and roll it back; the answer is {dry_run, hint, data}.",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "true or 1, as dry_run=true.",
+            "in": "header",
+            "name": "X-Dry-Run",
+            "schema": {
+              "description": "true or 1, as dry_run=true.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A repeat of the same request with the same key replays the first answer.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "description": "A repeat of the same request with the same key replays the first answer.",
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
             "in": "path",
             "name": "id",
             "required": true,
             "schema": {
               "type": "string"
             }
-          },
-          {
-            "$ref": "#/components/parameters/IdempotencyKey"
-          },
-          {
-            "$ref": "#/components/parameters/DryRun"
           }
         ],
         "requestBody": {
@@ -9451,31 +9903,37 @@
       "get": {
         "description": "Experimental ones start off) and available (all three).",
         "operationId": "everyFeatureWithConfiguredThisServerIsSetUpForItEntitledYourPlanIncludesItAlwaysTrueWithoutBillingEnabledYourOnoff",
+        "parameters": [
+          {
+            "description": "Keep only these fields of the object, or of each item of a page.",
+            "explode": false,
+            "in": "query",
+            "name": "fields",
+            "schema": {
+              "description": "Keep only these fields of the object, or of each item of a page.",
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "properties": {
-                    "data": {
-                      "items": {
-                        "$ref": "#/components/schemas/FeatureView"
-                      },
-                      "type": "array"
-                    },
-                    "page": {
-                      "$ref": "#/components/schemas/PageMeta"
-                    }
-                  },
-                  "required": [
-                    "data",
-                    "page"
-                  ],
-                  "type": "object"
+                  "$ref": "#/components/schemas/FeatureList"
                 }
               }
             },
             "description": "OK"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
@@ -9506,18 +9964,57 @@
         "operationId": "turnFeatureOnOrOffForYourself",
         "parameters": [
           {
+            "description": "Keep only these fields of the object, or of each item of a page.",
+            "explode": false,
+            "in": "query",
+            "name": "fields",
+            "schema": {
+              "description": "Keep only these fields of the object, or of each item of a page.",
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            }
+          },
+          {
+            "description": "Run the write and roll it back; the answer is {dry_run, hint, data}.",
+            "explode": false,
+            "in": "query",
+            "name": "dry_run",
+            "schema": {
+              "description": "Run the write and roll it back; the answer is {dry_run, hint, data}.",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "true or 1, as dry_run=true.",
+            "in": "header",
+            "name": "X-Dry-Run",
+            "schema": {
+              "description": "true or 1, as dry_run=true.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A repeat of the same request with the same key replays the first answer.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "description": "A repeat of the same request with the same key replays the first answer.",
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
             "in": "path",
             "name": "id",
             "required": true,
             "schema": {
               "type": "string"
             }
-          },
-          {
-            "$ref": "#/components/parameters/IdempotencyKey"
-          },
-          {
-            "$ref": "#/components/parameters/DryRun"
           }
         ],
         "requestBody": {
@@ -10456,25 +10953,83 @@
         "operationId": "listPostings",
         "parameters": [
           {
-            "$ref": "#/components/parameters/limit"
+            "description": "Keep only these fields of the object, or of each item of a page.",
+            "explode": false,
+            "in": "query",
+            "name": "fields",
+            "schema": {
+              "description": "Keep only these fields of the object, or of each item of a page.",
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            }
           },
           {
-            "$ref": "#/components/parameters/cursor"
+            "description": "Page size, 1 to 200.",
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "description": "Page size, 1 to 200.",
+              "format": "int64",
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
           },
           {
-            "$ref": "#/components/parameters/sort"
+            "description": "page.next_cursor from the previous page, unchanged.",
+            "explode": false,
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "description": "page.next_cursor from the previous page, unchanged.",
+              "type": "string"
+            }
           },
           {
-            "$ref": "#/components/parameters/link_status"
+            "description": "A field name, with an optional leading - for descending.",
+            "explode": false,
+            "in": "query",
+            "name": "sort",
+            "schema": {
+              "description": "A field name, with an optional leading - for descending.",
+              "type": "string"
+            }
           },
           {
-            "$ref": "#/components/parameters/changed"
+            "description": "live, closed, or unknown.",
+            "explode": false,
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "description": "live, closed, or unknown.",
+              "type": "string"
+            }
           },
           {
-            "$ref": "#/components/parameters/attention"
+            "description": "true or false: only postings whose page changed, or did not.",
+            "explode": false,
+            "in": "query",
+            "name": "changed",
+            "schema": {
+              "description": "true or false: only postings whose page changed, or did not.",
+              "type": "string"
+            }
           },
           {
-            "$ref": "#/components/parameters/fields"
+            "description": "true returns only closed or changed postings.",
+            "explode": false,
+            "in": "query",
+            "name": "attention",
+            "schema": {
+              "description": "true returns only closed or changed postings.",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -10482,22 +11037,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "properties": {
-                    "data": {
-                      "items": {
-                        "$ref": "#/components/schemas/LinkHealth"
-                      },
-                      "type": "array"
-                    },
-                    "page": {
-                      "$ref": "#/components/schemas/PageMeta"
-                    }
-                  },
-                  "required": [
-                    "data",
-                    "page"
-                  ],
-                  "type": "object"
+                  "$ref": "#/components/schemas/PageLinkHealth"
                 }
               }
             },
@@ -10542,10 +11082,49 @@
         "operationId": "checkAllPostings",
         "parameters": [
           {
-            "$ref": "#/components/parameters/IdempotencyKey"
+            "description": "Keep only these fields of the object, or of each item of a page.",
+            "explode": false,
+            "in": "query",
+            "name": "fields",
+            "schema": {
+              "description": "Keep only these fields of the object, or of each item of a page.",
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            }
           },
           {
-            "$ref": "#/components/parameters/DryRun"
+            "description": "Run the write and roll it back; the answer is {dry_run, hint, data}.",
+            "explode": false,
+            "in": "query",
+            "name": "dry_run",
+            "schema": {
+              "description": "Run the write and roll it back; the answer is {dry_run, hint, data}.",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "true or 1, as dry_run=true.",
+            "in": "header",
+            "name": "X-Dry-Run",
+            "schema": {
+              "description": "true or 1, as dry_run=true.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A repeat of the same request with the same key replays the first answer.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "description": "A repeat of the same request with the same key replays the first answer.",
+              "maxLength": 200,
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -10555,8 +11134,7 @@
                 "$ref": "#/components/schemas/SweepInput"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
@@ -11442,6 +12020,24 @@
       "get": {
         "description": "Standing answers as a map, for the browser extension.",
         "operationId": "getApplicantProfile",
+        "parameters": [
+          {
+            "description": "Keep only these fields of the object, or of each item of a page.",
+            "explode": false,
+            "in": "query",
+            "name": "fields",
+            "schema": {
+              "description": "Keep only these fields of the object, or of each item of a page.",
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -11452,6 +12048,9 @@
               }
             },
             "description": "OK"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
@@ -11482,16 +12081,53 @@
         "operationId": "questionBankEveryQuestionInEveryRoundsNotesNewestRoundFirstWithRoundidApplicationidCompanyTitleStageAndKind",
         "parameters": [
           {
-            "$ref": "#/components/parameters/q"
+            "description": "Keep only these fields of the object, or of each item of a page.",
+            "explode": false,
+            "in": "query",
+            "name": "fields",
+            "schema": {
+              "description": "Keep only these fields of the object, or of each item of a page.",
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            }
           },
           {
-            "$ref": "#/components/parameters/limit"
+            "description": "Page size, 1 to 200. Without it the list returns every row.",
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "description": "Page size, 1 to 200. Without it the list returns every row.",
+              "format": "int64",
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
           },
           {
-            "$ref": "#/components/parameters/cursor"
+            "description": "page.next_cursor from the previous page, unchanged.",
+            "explode": false,
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "description": "page.next_cursor from the previous page, unchanged.",
+              "type": "string"
+            }
           },
           {
-            "$ref": "#/components/parameters/fields"
+            "description": "Filters prompt, answer, company and title.",
+            "explode": false,
+            "in": "query",
+            "name": "q",
+            "schema": {
+              "description": "Filters prompt, answer, company and title.",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -11499,22 +12135,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "properties": {
-                    "data": {
-                      "items": {
-                        "$ref": "#/components/schemas/BankQuestion"
-                      },
-                      "type": "array"
-                    },
-                    "page": {
-                      "$ref": "#/components/schemas/PageMeta"
-                    }
-                  },
-                  "required": [
-                    "data",
-                    "page"
-                  ],
-                  "type": "object"
+                  "$ref": "#/components/schemas/PageBankQuestion"
                 }
               }
             },
