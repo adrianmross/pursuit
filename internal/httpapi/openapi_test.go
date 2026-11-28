@@ -24,7 +24,7 @@ func TestOpenAPICoversRoutes(t *testing.T) {
 		t.Fatal(err)
 	}
 	routes := regexp.MustCompile(`mux\.HandleFunc\("([A-Z]+) (/[^"]*)"`).FindAllStringSubmatch(string(src), -1)
-	if len(routes) < 50 {
+	if len(routes) < 20 { // most routes are Huma operations now; this check goes with the last of them
 		t.Fatalf("found only %d routes in http.go; did the registration style change?", len(routes))
 	}
 	for _, m := range routes {

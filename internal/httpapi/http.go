@@ -115,21 +115,8 @@ func (s *Server) Handler() http.Handler {
 
 	mux.HandleFunc("GET /v1/companies/{id}/favicon", s.getCompanyFavicon)
 
-	mux.HandleFunc("GET /v1/applications", s.listApps)
 	mux.HandleFunc("GET /v1/applications/by-url", s.appByURL)
 	mux.HandleFunc("POST /v1/applications/capture", s.captureApp)
-	mux.HandleFunc("POST /v1/applications", s.createApp)
-	mux.HandleFunc("GET /v1/applications/{id}", s.getApp)
-	mux.HandleFunc("PATCH /v1/applications/{id}", s.updateApp)
-	mux.HandleFunc("DELETE /v1/applications/{id}", s.deleteApp)
-	mux.HandleFunc("POST /v1/applications/{id}/transition", s.transition)
-	mux.HandleFunc("POST /v1/applications/{id}/archive", s.archiveApp)
-	mux.HandleFunc("POST /v1/applications/{id}/unarchive", s.unarchiveApp)
-	mux.HandleFunc("GET /v1/applications/{id}/events", s.listAppEvents)
-	mux.HandleFunc("POST /v1/applications/{id}/events", s.addEvent)
-	mux.HandleFunc("POST /v1/applications/{id}/tags", s.attachTag)
-	mux.HandleFunc("DELETE /v1/applications/{id}/tags/{tagID}", s.detachTag)
-	mux.HandleFunc("POST /v1/applications/{id}/fields/{fieldID}", s.setFieldValue)
 	// Rounds are the product's name for interviews; /interviews stays as an alias.
 	mux.HandleFunc("POST /v1/applications/{id}/prepare", s.prepare)
 	mux.HandleFunc("POST /v1/applications/{id}/enqueue", s.enqueue)
@@ -720,134 +707,6 @@ func (s *Server) captureApp(w http.ResponseWriter, r *http.Request) {
 			return nil, err
 		}
 		return s.Svc.CapturePosting(ctx, in)
-	})
-}
-
-func (s *Server) listApps(w http.ResponseWriter, r *http.Request) {
-	s.page(w, r, []string{"limit", "cursor", "sort", "q", "status", "status_not", "company", "company_id", "fit", "source", "tag", "stale", "archived", "fields"}, domain.AppFields, func(ctx context.Context, q domain.ListQuery) (any, error) {
-		return s.Svc.ListApplications(ctx, q)
-	})
-}
-
-func (s *Server) createApp(w http.ResponseWriter, r *http.Request) {
-	s.jsonMut(w, r, 201, domain.AppFields, func(ctx context.Context, body []byte) (any, error) {
-		var in service.ApplicationInput
-		if err := decode(body, &in); err != nil {
-			return nil, err
-		}
-		return s.Svc.CreateApplication(ctx, in)
-	})
-}
-
-func (s *Server) getApp(w http.ResponseWriter, r *http.Request) {
-	s.getOne(w, r, domain.AppFields, func(ctx context.Context, id string) (any, error) {
-		return s.Svc.GetApplication(ctx, id)
-	})
-}
-
-func (s *Server) updateApp(w http.ResponseWriter, r *http.Request) {
-	id := r.PathValue("id")
-	s.jsonMut(w, r, 200, domain.AppFields, func(ctx context.Context, body []byte) (any, error) {
-		var in service.ApplicationPatch
-		if err := decode(body, &in); err != nil {
-			return nil, err
-		}
-		return s.Svc.UpdateApplication(ctx, id, in)
-	})
-}
-
-func (s *Server) deleteApp(w http.ResponseWriter, r *http.Request) {
-	s.deleteOne(w, r, func(ctx context.Context, id string, version int) (any, error) {
-		return s.Svc.DeleteApplication(ctx, id, version)
-	})
-}
-
-func (s *Server) transition(w http.ResponseWriter, r *http.Request) {
-	id := r.PathValue("id")
-	s.jsonMut(w, r, 200, domain.AppFields, func(ctx context.Context, body []byte) (any, error) {
-		var in service.TransitionInput
-		if err := decode(body, &in); err != nil {
-			return nil, err
-		}
-		return s.Svc.Transition(ctx, id, in)
-	})
-}
-
-type archiveInput struct {
-	Version int `json:"version"`
-}
-
-func (s *Server) archiveApp(w http.ResponseWriter, r *http.Request) {
-	id := r.PathValue("id")
-	s.jsonMut(w, r, 200, domain.AppFields, func(ctx context.Context, body []byte) (any, error) {
-		var in archiveInput
-		if err := decode(body, &in); err != nil {
-			return nil, err
-		}
-		return s.Svc.ArchiveApplication(ctx, id, in.Version)
-	})
-}
-
-func (s *Server) unarchiveApp(w http.ResponseWriter, r *http.Request) {
-	id := r.PathValue("id")
-	s.jsonMut(w, r, 200, domain.AppFields, func(ctx context.Context, body []byte) (any, error) {
-		var in archiveInput
-		if err := decode(body, &in); err != nil {
-			return nil, err
-		}
-		return s.Svc.UnarchiveApplication(ctx, id, in.Version)
-	})
-}
-
-func (s *Server) listAppEvents(w http.ResponseWriter, r *http.Request) {
-	id := r.PathValue("id")
-	s.page(w, r, []string{"limit", "cursor", "sort", "fields"}, domain.EventFields, func(ctx context.Context, q domain.ListQuery) (any, error) {
-		q.ApplicationID = id
-		return s.Svc.ListEvents(ctx, q)
-	})
-}
-
-func (s *Server) addEvent(w http.ResponseWriter, r *http.Request) {
-	id := r.PathValue("id")
-	s.jsonMut(w, r, 201, domain.EventFields, func(ctx context.Context, body []byte) (any, error) {
-		var in service.EventInput
-		if err := decode(body, &in); err != nil {
-			return nil, err
-		}
-		return s.Svc.AddEvent(ctx, id, in)
-	})
-}
-
-func (s *Server) attachTag(w http.ResponseWriter, r *http.Request) {
-	id := r.PathValue("id")
-	s.jsonMut(w, r, 200, domain.AppFields, func(ctx context.Context, body []byte) (any, error) {
-		var in service.AttachTagInput
-		if err := decode(body, &in); err != nil {
-			return nil, err
-		}
-		return s.Svc.AttachTag(ctx, id, in)
-	})
-}
-
-func (s *Server) detachTag(w http.ResponseWriter, r *http.Request) {
-	if _, err := query(r, "dry_run"); err != nil {
-		writeErr(w, err)
-		return
-	}
-	id, tagID := r.PathValue("id"), r.PathValue("tagID")
-	s.mutate(w, r, 200, domain.AppFields, nil, func(ctx context.Context) (any, error) {
-		return s.Svc.DetachTag(ctx, id, tagID)
-	})
-}
-
-func (s *Server) setFieldValue(w http.ResponseWriter, r *http.Request) {
-	id, fieldID := r.PathValue("id"), r.PathValue("fieldID")
-	s.jsonMut(w, r, 200, domain.AppFields, func(ctx context.Context, body []byte) (any, error) {
-		var in service.SetFieldValueInput
-		if err := decode(body, &in); err != nil {
-			return nil, err
-		}
-		return s.Svc.SetFieldValue(ctx, id, fieldID, in)
 	})
 }
 

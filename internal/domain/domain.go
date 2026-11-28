@@ -578,8 +578,8 @@ type Application struct {
 	Status         string                 `json:"status"`
 	Outcome        string                 `json:"outcome"`
 	Stage          int                    `json:"stage"`
-	Interviews     map[int]InterviewCount `json:"interviews"`
-	Tasks          map[int]InterviewCount `json:"tasks"`
+	Interviews     map[int]InterviewCount `json:"interviews" nullable:"true"`
+	Tasks          map[int]InterviewCount `json:"tasks" nullable:"true"`
 	AppliedDate    *string                `json:"applied_date"`
 	NextStep       string                 `json:"next_step"`
 	Notes          string                 `json:"notes"`

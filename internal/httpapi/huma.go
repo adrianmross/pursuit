@@ -30,8 +30,14 @@ func (s *Server) registerAPI(mux *http.ServeMux) {
 		c.OpenAPIPath = ""
 		// The API calls an interview a round; the Go types keep the older name.
 		c.Components.Schemas = huma.NewMapRegistry("#/components/schemas/", func(t reflect.Type, hint string) string {
-			return strings.Replace(huma.DefaultSchemaNamer(t, hint), "Interview", "Round", 1)
+			name := huma.DefaultSchemaNamer(t, hint)
+			if strings.HasSuffix(name, "InterviewCount") {
+				return strings.Replace(name, "InterviewCount", "Progress", 1)
+			}
+			return strings.Replace(name, "Interview", "Round", 1)
 		})
+		// A string that tells null from absent is, to a client, a nullable string.
+		c.Components.Schemas.RegisterTypeAlias(reflect.TypeFor[service.OptString](), reflect.TypeFor[*string]())
 	})
 	s.registerTags()
 	s.registerFields()
@@ -45,6 +51,7 @@ func (s *Server) registerAPI(mux *http.ServeMux) {
 	s.registerAccountReads()
 	s.registerLinks()
 	s.registerDocuments()
+	s.registerApplications()
 }
 
 // The inputs most operations share: a JSON body, a record named in the path,
@@ -158,18 +165,23 @@ func pageSlice[T any](in SliceIn, rows []T, err error) (domain.Page[T], error) {
 	return out, nil
 }
 
-// ListIn is the query of a list that sorts and searches. Exported, like
-// SliceIn, so another input can embed it: Huma skips an unexported embed.
-type ListIn struct {
+// SortIn is the query of a list that pages and sorts. Exported, like ListIn
+// and SliceIn, so another input can embed it: Huma skips an unexported embed.
+type SortIn struct {
 	humax.Fields
 	Limit  int    `query:"limit" minimum:"1" maximum:"200" doc:"Page size, 1 to 200. Lists that return everything by default page only when it is set."`
 	Cursor string `query:"cursor" doc:"page.next_cursor from the previous page, unchanged."`
 	Sort   string `query:"sort" doc:"A field name, with an optional leading - for descending."`
-	Q      string `query:"q" doc:"Text search."`
 }
 
-func (l *ListIn) query() (domain.ListQuery, error) {
-	q := domain.ListQuery{Limit: l.Limit, Sort: l.Sort, Q: l.Q}
+// ListIn is the query of a list that also searches.
+type ListIn struct {
+	SortIn
+	Q string `query:"q" doc:"Text search."`
+}
+
+func (l *SortIn) query() (domain.ListQuery, error) {
+	q := domain.ListQuery{Limit: l.Limit, Sort: l.Sort}
 	if l.Cursor != "" {
 		c, err := paging.DecodeCursor(l.Cursor)
 		if err != nil {
@@ -178,6 +190,12 @@ func (l *ListIn) query() (domain.ListQuery, error) {
 		q.Cursor = &c
 	}
 	return q, nil
+}
+
+func (l *ListIn) query() (domain.ListQuery, error) {
+	q, err := l.SortIn.query()
+	q.Q = l.Q
+	return q, err
 }
 
 func (s *Server) registerTags() {
@@ -472,10 +490,7 @@ type SweepInput struct {
 func (s *Server) registerLinks() {
 	humax.Get(s.api, spec.Operation("GET", "/v1/links", "List postings. Every checked posting. attention=true returns closed or changed ones and cannot be combined with status or changed", spec.Op{CLI: "pursuit links --fields company,title,status,detail"}), domain.LinkFields,
 		func(ctx context.Context, in *struct {
-			humax.Fields
-			Limit  int    `query:"limit" minimum:"1" maximum:"200" doc:"Page size, 1 to 200."`
-			Cursor string `query:"cursor" doc:"page.next_cursor from the previous page, unchanged."`
-			Sort   string `query:"sort" doc:"A field name, with an optional leading - for descending."`
+			SortIn
 			// The three filters stay text so they read as before: any case, and
 			// the boolean spellings httpx.BoolParam takes.
 			Status    string `query:"status" doc:"live, closed, or unknown."`
@@ -483,7 +498,7 @@ func (s *Server) registerLinks() {
 			Attention string `query:"attention" doc:"true returns only closed or changed postings."`
 		}) (domain.Page[domain.LinkHealth], error) {
 			none := domain.Page[domain.LinkHealth]{}
-			lq, err := (&ListIn{Limit: in.Limit, Cursor: in.Cursor, Sort: in.Sort}).query()
+			lq, err := in.query()
 			if err != nil {
 				return none, err
 			}
@@ -573,6 +588,133 @@ func (s *Server) registerDocuments() {
 		func(ctx context.Context, in *idIn) (ArtifactFile, error) {
 			a, err := s.Svc.GetArtifact(ctx, in.ID)
 			return ArtifactFile{a.ID, a.ApplicationID, a.Kind, a.Filename, a.ContentType, a.Body, a.CreatedAt}, err
+		})
+}
+
+// appsIn is the query of the applications list.
+type appsIn struct {
+	ListIn
+	// Repeated or comma-separated, so both are read: explode gives every
+	// value, and the handler splits each on commas.
+	Status    []string `query:"status,explode" doc:"Only these statuses; repeat it or separate them with commas."`
+	StatusNot []string `query:"status_not,explode" doc:"Leave these statuses out; repeat it or separate them with commas."`
+	Company   string   `query:"company" doc:"Company name."`
+	CompanyID string   `query:"company_id"`
+	Fit       string   `query:"fit"`
+	Source    string   `query:"source"`
+	Tag       string   `query:"tag" doc:"A tag's name."`
+	Stale     string   `query:"stale" doc:"true lists applications with no recent activity."`
+	Archived  string   `query:"archived" doc:"true lists archived applications instead of current ones."`
+}
+
+func (in *appsIn) query() (domain.ListQuery, error) {
+	q, err := in.ListIn.query()
+	if err != nil {
+		return q, err
+	}
+	q.Company, q.CompanyID, q.Fit, q.Source, q.Tag = in.Company, in.CompanyID, in.Fit, in.Source, in.Tag
+	for dst, raws := range map[*[]string][]string{&q.Status: in.Status, &q.StatusExclude: in.StatusNot} {
+		for _, part := range strings.Split(strings.Join(raws, ","), ",") {
+			if part = strings.TrimSpace(part); part == "" {
+				continue
+			}
+			st, err := domain.ParseStatus(part)
+			if err != nil {
+				return q, err
+			}
+			*dst = append(*dst, st)
+		}
+	}
+	for name, f := range map[string]struct {
+		raw string
+		dst *bool
+	}{"stale": {in.Stale, &q.Stale}, "archived": {in.Archived, &q.Archived}} {
+		switch strings.ToLower(f.raw) {
+		case "", "0", "false":
+		case "1", "true":
+			*f.dst = true
+		default:
+			return q, domain.Validation("invalid " + name).WithHint(name + " is true or false")
+		}
+	}
+	return q, nil
+}
+
+// VersionInput names the version of the record a write was based on.
+type VersionInput struct {
+	Version int `json:"version" minimum:"1" doc:"The application's version from the latest get."`
+}
+
+func (s *Server) registerApplications() {
+	humax.Get(s.api, spec.Operation("GET", "/v1/applications", "List applications", spec.Op{CLI: "pursuit apps list --status to_apply --fields id,company,title,status"}), domain.AppFields,
+		func(ctx context.Context, in *appsIn) (domain.Page[domain.Application], error) {
+			q, err := in.query()
+			if err != nil {
+				return domain.Page[domain.Application]{}, err
+			}
+			return s.Svc.ListApplications(ctx, q)
+		})
+	humax.Mutate(s.api, s.Svc.DB, spec.Operation("POST", "/v1/applications", "Create an application", spec.Op{Status: 201, CLI: "pursuit apps create --company Example --title Engineer --status to_apply"}), domain.AppFields,
+		func(ctx context.Context, in *bodyIn[service.ApplicationInput]) (domain.Application, error) {
+			return s.Svc.CreateApplication(ctx, in.Body)
+		})
+	humax.Get(s.api, spec.Operation("GET", "/v1/applications/{id}", "Get an application", spec.Op{CLI: "pursuit apps get APP_ID"}), domain.AppFields,
+		func(ctx context.Context, in *idIn) (domain.Application, error) {
+			return s.Svc.GetApplication(ctx, in.ID)
+		})
+	humax.Mutate(s.api, s.Svc.DB, spec.Operation("PATCH", "/v1/applications/{id}", "Update an application. status changes obey the approval rule. tracked_by links it to another application at the same company. stage_plan {labels: {stage: name}, off: [stage]} renames this application's round stages (prepared through final) and skips some; the statuses underneath do not change, and {} resets it", spec.Op{CLI: "pursuit apps update APP_ID --next-step 'Schedule call'"}), domain.AppFields,
+		func(ctx context.Context, in *idBodyIn[service.ApplicationPatch]) (domain.Application, error) {
+			return s.Svc.UpdateApplication(ctx, in.ID, in.Body)
+		})
+	s.versionedDelete(spec.Operation("DELETE", "/v1/applications/{id}", "Delete an application", spec.Op{CLI: "pursuit apps delete APP_ID"}), s.Svc.DeleteApplication)
+	humax.Mutate(s.api, s.Svc.DB, spec.Operation("POST", "/v1/applications/{id}/transition", "Change status. A stage replaces the status and clears any outcome; waiting, needs_input, failed, rejected, withdrawn and ghosted are outcomes that keep the stage. approved requires the approve scope. submitting requires a stored approval", spec.Op{Errors: []int{409}, CLI: "pursuit apps transition APP_ID --status interviewing"}), domain.AppFields,
+		func(ctx context.Context, in *idBodyIn[service.TransitionInput]) (domain.Application, error) {
+			return s.Svc.Transition(ctx, in.ID, in.Body)
+		})
+	humax.Mutate(s.api, s.Svc.DB, spec.Operation("POST", "/v1/applications/{id}/archive", "Archive an application. body.version is required", spec.Op{Errors: []int{409}, CLI: "pursuit apps archive APP_ID"}), domain.AppFields,
+		func(ctx context.Context, in *idBodyIn[VersionInput]) (domain.Application, error) {
+			return s.Svc.ArchiveApplication(ctx, in.ID, in.Body.Version)
+		})
+	humax.Mutate(s.api, s.Svc.DB, spec.Operation("POST", "/v1/applications/{id}/unarchive", "Unarchive an application. body.version is required", spec.Op{Errors: []int{409}, CLI: "pursuit apps unarchive APP_ID"}), domain.AppFields,
+		func(ctx context.Context, in *idBodyIn[VersionInput]) (domain.Application, error) {
+			return s.Svc.UnarchiveApplication(ctx, in.ID, in.Body.Version)
+		})
+	humax.Get(s.api, spec.Operation("GET", "/v1/applications/{id}/events", "List an application's events", spec.Op{CLI: "pursuit events --application APP_ID"}), domain.EventFields,
+		func(ctx context.Context, in *struct {
+			SortIn
+			ID string `path:"id"`
+		}) (domain.Page[domain.Event], error) {
+			q, err := in.query()
+			if err != nil {
+				return domain.Page[domain.Event]{}, err
+			}
+			q.ApplicationID = in.ID
+			return s.Svc.ListEvents(ctx, q)
+		})
+	humax.Mutate(s.api, s.Svc.DB, spec.Operation("POST", "/v1/applications/{id}/events", "Add an event. kind is email_received, interview_scheduled, or note", spec.Op{Status: 201, CLI: "pursuit events add APP_ID --kind note --body 'Recruiter replied'"}), domain.EventFields,
+		func(ctx context.Context, in *idBodyIn[service.EventInput]) (domain.Event, error) {
+			return s.Svc.AddEvent(ctx, in.ID, in.Body)
+		})
+	humax.Mutate(s.api, s.Svc.DB, spec.Operation("POST", "/v1/applications/{id}/tags", "Attach a tag. By name or tag_id", spec.Op{CLI: "pursuit apps tag add APP_ID --name remote"}), domain.AppFields,
+		func(ctx context.Context, in *idBodyIn[service.AttachTagInput]) (domain.Application, error) {
+			return s.Svc.AttachTag(ctx, in.ID, in.Body)
+		})
+	humax.Mutate(s.api, s.Svc.DB, spec.Operation("DELETE", "/v1/applications/{id}/tags/{tagID}", "Detach a tag", spec.Op{CLI: "pursuit apps tag remove APP_ID TAG_ID"}), domain.AppFields,
+		func(ctx context.Context, in *struct {
+			humax.Write
+			ID    string `path:"id"`
+			TagID string `path:"tagID"`
+		}) (domain.Application, error) {
+			return s.Svc.DetachTag(ctx, in.ID, in.TagID)
+		})
+	humax.Mutate(s.api, s.Svc.DB, spec.Operation("POST", "/v1/applications/{id}/fields/{fieldID}", "Set a custom field value", spec.Op{CLI: "pursuit apps set-field APP_ID FIELD_ID --value 'Remote OK'"}), domain.AppFields,
+		func(ctx context.Context, in *struct {
+			humax.Write
+			ID      string `path:"id"`
+			FieldID string `path:"fieldID"`
+			Body    service.SetFieldValueInput
+		}) (domain.Application, error) {
+			return s.Svc.SetFieldValue(ctx, in.ID, in.FieldID, in.Body)
 		})
 }
 
