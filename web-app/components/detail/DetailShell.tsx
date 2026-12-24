@@ -8,7 +8,7 @@ import { useRevision } from "@adrianmross/appkit-ui"
 import { type Pref } from "@adrianmross/appkit-ui"
 import { OUTLINE_TABS } from "@/lib/settings"
 import { usePref } from "@adrianmross/appkit-ui"
-import type { Application, Artifact, CustomField, Event, Page } from "@/lib/types"
+import { shown, type Application, type Artifact, type CustomField, type Event, type Page } from "@/lib/types"
 import { DetailHeader } from "@/components/detail/DetailHeader"
 import { ListingCard } from "@/components/detail/ListingCard"
 import { RejectChoice, RelatedCard } from "@/components/detail/RelatedCard"
@@ -128,6 +128,8 @@ export function DetailShell({ id, initial, children }: { id: string; initial: De
     return enqueue((version) => api<Application>(path, { method: "PATCH", body: { version, ...patch } }))
   }
 
+  // The approve or reject dialog, opened from the header or from NEXT in Details.
+  const [decision, setDecision] = useState<"approve" | "reject" | null>(null)
   // Rejecting an application that is tracked with others asks first whether
   // the rest go too; rejecting just this one stays the default.
   const [rejectAsk, setRejectAsk] = useState<{ others: Application[]; send: () => Promise<unknown> } | null>(null)
@@ -235,6 +237,8 @@ export function DetailShell({ id, initial, children }: { id: string; initial: De
             application={application}
             writable={writable}
             canApprove={can("approve")}
+            decision={decision}
+            setDecision={setDecision}
             onSaveField={onSaveField}
             onPatch={guardedPatch}
             onArchive={onArchive}
@@ -257,7 +261,7 @@ export function DetailShell({ id, initial, children }: { id: string; initial: De
           {/* Details under the Listing, then each tab Settings moved out to a card of its own. */}
           {([undefined, ...OUTLINE_TABS.filter((_, i) => places[i] === "card").map(([v]) => v)] as const).map((only) => (
             <div key={`${only}-${roundsTick}`} data-tour={only ? undefined : "details"}>
-              <OutlineCard only={only} tick={outlineTick} application={application} writable={writable} onChange={onOutlineChange} onSaveNotes={(notes) => patchApp({ notes })} onPatch={patchApp} />
+              <OutlineCard only={only} tick={outlineTick} application={application} writable={writable} onChange={onOutlineChange} onSaveNotes={(notes) => patchApp({ notes })} onPatch={patchApp} onApprove={shown(application) === "awaiting_review" && can("approve") ? () => setDecision("approve") : undefined} />
             </div>
           ))}
           {showRelated && <RelatedCard application={application} writable={writable} onChange={reload} />}
