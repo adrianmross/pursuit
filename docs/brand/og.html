@@ -1,0 +1,17 @@
+<!doctype html>
+<!-- The link preview card, web-app/public/brand/og.png (1200x630). After a change, from the repo root:
+     npx playwright screenshot --channel=chrome --viewport-size=1200,630 --wait-for-timeout=500 "file://$PWD/docs/brand/og.html" web-app/public/brand/og.png
+     Needs `npm ci` in web-app for the fonts. -->
+<meta charset="utf-8" />
+<style>
+  @font-face { font-family: Outfit; font-weight: 100 900; src: url(../../web-app/node_modules/@fontsource-variable/outfit/files/outfit-latin-wght-normal.woff2); }
+  body { margin: 0; width: 1200px; height: 630px; box-sizing: border-box; padding: 96px; display: flex; flex-direction: column; justify-content: space-between; background: #173a2e; color: #f3eedf; font-family: Outfit; }
+  img { width: 640px; margin-left: -2px; }
+  h1 { margin: 0; font-size: 76px; line-height: 1.05; font-weight: 600; letter-spacing: -0.02em; }
+  p { margin: 24px 0 0; font-size: 34px; opacity: 0.8; }
+</style>
+<img src="../../web-app/public/brand/wordmark-reverse.svg" alt="" />
+<div>
+  <h1>For your higher pursuits.</h1>
+  <p>Agents prepare your job applications. You approve them.</p>
+</div>

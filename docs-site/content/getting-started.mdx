@@ -1,5 +1,19 @@
 # Getting started
 
+Use the hosted site, or [run it yourself](#run-it-yourself). Both have the same dashboard, API and CLI.
+
+## Start on hirepursuit.app
+
+1. **Sign in.** [Create an account](https://hirepursuit.app/sign-in?mode=sign-up) with your email and a password. If it asks for a 6-digit code, it's in your email. To look around first, choose **Try it without an account** on the [sign-in page](https://hirepursuit.app/sign-in): a throwaway sandbox with example applications.
+2. **Add a job.** On the start page, choose **Start a new application**, fill in the company, title and posting URL, then **Add application**. It starts at **Apply**.
+3. **Connect an agent.** Open [Connect an agent](https://hirepursuit.app/agents) and paste the prompt into your coding agent. It installs the `pursuit` CLI and gives you a code. Type that code at [hirepursuit.app/device](https://hirepursuit.app/device), check what it asks for, and approve. This needs an account; a demo sandbox can't approve a login. The agent can read and write, and can never approve an application.
+4. **Have it prepared.** Ask the agent to prepare the job. When it's ready, its status is **Prepared**. If a required form question has no saved answer, it stops at **Needs input** instead of guessing.
+5. **Approve it.** Open the application, look it over, and choose the check mark, **Approve**. That marks it approved and queues the submit work for your agent. Approving does not submit the form.
+
+Your résumé and saved answers live under your profile. Add them once and every later prepare reuses them.
+
+## Run it yourself
+
 ```bash
 brew install adrianmross/tap/pursuit
 pursuit serve
@@ -56,7 +70,7 @@ Use `sslmode=require` for Neon. Queue claims use `SELECT ... FOR UPDATE SKIP LOC
 
 ## The dashboard
 
-`pursuit serve` embeds a small web dashboard at the same address as the API. Open it and paste a token once — the browser keeps it in `localStorage` and sends it as `Authorization: Bearer`. A read token can browse; Approve and Reject need `approve`; re-checking a posting needs `write`.
+`pursuit serve` embeds a small web dashboard at the same address as the API. Open it and paste a token once. The server checks it and keeps it in an httpOnly `pursuit_session` cookie, so page scripts never see it. A read token can browse; Approve and Reject need `approve`; re-checking a posting needs `write`.
 
 ## Browser extension
 
@@ -68,7 +82,14 @@ npm install
 npm run build
 ```
 
-Pair it from the popup with the server URL and a token that has `write` and not `approve` (mint one with `pursuit tokens create`).
+Your server answers the extension only when you allow its origin:
+
+```bash
+export PURSUIT_CORS_ORIGINS='chrome-extension://*,moz-extension://*'
+pursuit serve
+```
+
+In Chrome, open `chrome://extensions`, turn on Developer mode, choose Load unpacked, and select `extension/dist`. Pair it from the popup with the server URL and a token that has `write` and not `approve` (mint one with `pursuit tokens create`).
 
 ### Try it on a practice application
 

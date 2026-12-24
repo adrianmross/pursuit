@@ -33,3 +33,6 @@ mkdir -p public/docs
 echo 'pages are served by api/index.go' > public/.keep
 cp -r web-app/out/_next web-app/out/brand public/
 cp -r docs-site/out/_next public/docs/
+# robots.txt and sitemap.xml describe hirepursuit.app, so they only go to the
+# CDN and never into the binary that self-hosted installs run.
+node scripts/sitemap.mjs

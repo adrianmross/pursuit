@@ -6,11 +6,21 @@ import { getMe } from "@/lib/server"
 import { Providers } from "./providers"
 
 export const metadata: Metadata = {
+  // Only the link preview image resolves against this. Self-hosted builds share the hosted site's
+  // card; there is no canonical or og:url, so they never claim to be hirepursuit.app.
+  metadataBase: new URL("https://hirepursuit.app"),
   title: {
     default: PRODUCT_NAME,
     template: `%s — ${PRODUCT_NAME}`,
   },
-  description: "A job-application tracker you can use hosted or self-host.",
+  description: "A job-application tracker. Agents prepare, you approve. Use it hosted or self-host it.",
+  // Each page's own title and description fill in og:title and og:description.
+  openGraph: {
+    type: "website",
+    siteName: PRODUCT_NAME,
+    images: [{ url: "/brand/og.png", width: 1200, height: 630, alt: `${PRODUCT_NAME}. For your higher pursuits.` }],
+  },
+  twitter: { card: "summary_large_image" },
   icons: {
     icon: [{ url: "/favicon.ico", sizes: "48x48" }, { url: "/favicon.svg", type: "image/svg+xml" }],
     apple: "/apple-touch-icon.png",

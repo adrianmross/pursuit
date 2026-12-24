@@ -272,7 +272,7 @@ export function GetStarted() {
         {open.length > 1 && <span className="ml-auto font-normal tabular-nums">{open.length - (leaving ? 1 : 0)} left</span>}
       </h2>
       {open.length > 0 ? (
-        <div className="grid overflow-x-clip pb-5">
+        <div className="grid grid-cols-1 overflow-x-clip pb-5">
           {open.map((t, i) => (
             <TipCard key={t.pref} tip={t} depth={gone >= 0 && i > gone ? i - 1 : i} leaving={t.pref === leaving} onDismiss={() => dismiss(t.pref)} />
           ))}

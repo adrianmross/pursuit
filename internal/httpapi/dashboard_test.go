@@ -27,6 +27,15 @@ func TestDashboardAssets(t *testing.T) {
 		t.Fatalf("index cache-control %q", header.Get("Cache-Control"))
 	}
 
+	// A shared link's preview card: an absolute image URL, served as an image.
+	if !strings.Contains(page, `property="og:image" content="https://hirepursuit.app/brand/og.png"`) {
+		t.Fatal("index has no og:image")
+	}
+	code, _, header = e.do(t, http.MethodGet, "/brand/og.png", "", nil, nil)
+	if code != 200 || header.Get("Content-Type") != "image/png" {
+		t.Fatalf("og.png %d %q", code, header.Get("Content-Type"))
+	}
+
 	// Hashed build output is cached for good; only the HTML revalidates.
 	chunk := regexp.MustCompile(`/_next/static/[^"]+\.js`).FindString(page)
 	if chunk == "" {

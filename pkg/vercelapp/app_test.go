@@ -119,3 +119,17 @@ func TestOriginalPathHeader(t *testing.T) {
 		t.Fatal("rewrote a normal path")
 	}
 }
+
+// The browser extension calls the API from its own origin, so the hosted
+// function has to honor the same setting pursuit serve does.
+func TestCORSOriginsFromEnv(t *testing.T) {
+	cfg := configFromEnv(func(k string) string {
+		if k == "PURSUIT_CORS_ORIGINS" {
+			return "chrome-extension://*, ,moz-extension://*"
+		}
+		return ""
+	})
+	if len(cfg.CORSOrigins) != 2 || cfg.CORSOrigins[1] != "moz-extension://*" {
+		t.Fatalf("cors origins %q", cfg.CORSOrigins)
+	}
+}
