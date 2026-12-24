@@ -65,6 +65,24 @@ export function useFeature(key: string) {
   return on
 }
 
+// Whether every premium feature is still parked, so Settings leaves out the
+// pages that would only say "Coming soon". True until the server says otherwise.
+export function useParked(signedIn: boolean) {
+  const [parked, setParked] = useState(true)
+  useEffect(() => {
+    if (!signedIn) return
+    let live = true
+    api<{ data: Feature[] }>("/v1/features").then(
+      (r) => live && setParked(r.data.length > 0 && r.data.every((f) => f.coming_soon)),
+      () => live && setParked(false),
+    )
+    return () => {
+      live = false
+    }
+  }, [signedIn])
+  return parked
+}
+
 // GET /v1/answers/similar: saved answers, round notes and documents close in meaning.
 export type Match = {
   source: "answer" | "round" | "document"

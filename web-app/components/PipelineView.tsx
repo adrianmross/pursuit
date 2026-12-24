@@ -1043,7 +1043,8 @@ export function PipelineView({ initial }: { initial: PipelineInitial | null }) {
 
       <div className="rounded-md border" data-tour="table">
         {/* Fixed column widths: a longer status, a tag, or the approve/reject icons never shift the other columns. */}
-        <Table className="min-w-[56rem] table-fixed border-separate border-spacing-0">
+        {/* On a phone only Company (with the role under it) and Status show; the rest is on the application's page. */}
+        <Table className="table-fixed sm:min-w-[56rem] border-separate border-spacing-0">
           <TableHeader>
             <TableRow className="[&>th]:border-b">
               {/* Always there, zero wide until Select: it widens and the row scoots right, never past the table's width. */}
@@ -1059,20 +1060,20 @@ export function PipelineView({ initial }: { initial: PipelineInitial | null }) {
                   />
                 )}
               </TableHead>
-              <TableHead className="w-[22%]">
+              <TableHead className="sm:w-[22%]">
                 <SortHeader text="Company" field="company" sort={sort} onSort={(next) => patch({ sort: next })} />
               </TableHead>
-              <TableHead className="w-[22%]">
+              <TableHead className="w-[22%] max-sm:hidden">
                 <SortHeader text="Role" field="title" sort={sort} onSort={(next) => patch({ sort: next })} />
               </TableHead>
               {/* No width: Status takes what's left, so the select column comes out of it. */}
-              <TableHead>Status</TableHead>
+              <TableHead className="max-sm:w-36">Status</TableHead>
               {fields.map((f) => (
-                <TableHead key={f.id} className="w-36">
+                <TableHead key={f.id} className="w-36 max-sm:hidden">
                   <SortHeader text={f.name} field={`field:${f.name}`} sort={sort} onSort={(next) => patch({ sort: next })} />
                 </TableHead>
               ))}
-              <TableHead className="w-44">
+              <TableHead className="w-44 max-sm:hidden">
                 <span className="flex items-center gap-1">
                   Listing
                   {can("write") && (
@@ -1102,10 +1103,10 @@ export function PipelineView({ initial }: { initial: PipelineInitial | null }) {
                   )}
                 </span>
               </TableHead>
-              <TableHead className="w-24">
+              <TableHead className="w-24 max-sm:hidden">
                 <SortHeader text="Date" field="applied_date" sort={sort} onSort={(next) => patch({ sort: next })} defaultDesc />
               </TableHead>
-              <TableHead className="w-[5.5rem]" />
+              <TableHead className="w-[5.5rem] max-sm:hidden" />
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -1160,10 +1161,15 @@ export function PipelineView({ initial }: { initial: PipelineInitial | null }) {
                       <span className="flex items-center gap-2">
                         <ProgressMark {...markOf(row)} size={20} />
                         <CompanyAvatar company={row.company} companyId={row.company_id} />
-                        {row.company || "—"}
+                        <span className="min-w-0">
+                          <span className="block truncate">{row.company || "—"}</span>
+                          <Link href={applicationHref(row.id)} className="block truncate text-xs font-normal text-muted-foreground hover:underline sm:hidden">
+                            {row.title || "Untitled"}
+                          </Link>
+                        </span>
                       </span>
                     </TableCell>
-                    <TableCell className="overflow-hidden text-ellipsis">
+                    <TableCell className="overflow-hidden text-ellipsis max-sm:hidden">
                       <Link href={applicationHref(row.id)} className="hover:underline">
                         {row.title || "Untitled"}
                       </Link>
@@ -1206,7 +1212,7 @@ export function PipelineView({ initial }: { initial: PipelineInitial | null }) {
                         ))}
                       </span>
                     </TableCell>
-                    <TableCell className="overflow-hidden">
+                    <TableCell className="overflow-hidden max-sm:hidden">
                       <span className="flex items-center gap-1.5">
                         <LinkBadge status={row.link_status} />
                         {href ? (
@@ -1224,17 +1230,17 @@ export function PipelineView({ initial }: { initial: PipelineInitial | null }) {
                       </span>
                     </TableCell>
                     {fields.map((f) => (
-                      <TableCell key={f.id} className="text-muted-foreground">
+                      <TableCell key={f.id} className="text-muted-foreground max-sm:hidden">
                         {row.custom_fields?.[f.name] || "—"}
                       </TableCell>
                     ))}
                     <TableCell
-                      className="text-muted-foreground"
+                      className="text-muted-foreground max-sm:hidden"
                       title={row.applied_date ? "Applied " + row.applied_date : when ? "Updated " + when : ""}
                     >
                       {shortWhen(when)}
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="max-sm:hidden">
                       <RowActions
                         row={row}
                         can={can}
