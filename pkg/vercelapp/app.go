@@ -96,14 +96,18 @@ func ensure(ctx context.Context) (*runtime, error) {
 func configFromEnv(getenv func(string) string) config.Config {
 	get := func(k string) string { return strings.TrimSpace(getenv(k)) }
 	on := func(k, v string) bool { return strings.EqualFold(get(k), v) }
-	var origins []string
-	for _, o := range strings.Split(getenv("PURSUIT_WEBAUTHN_ORIGINS"), ",") {
-		if o = strings.TrimSpace(o); o != "" {
-			origins = append(origins, o)
+	list := func(k string) []string {
+		var out []string
+		for _, v := range strings.Split(getenv(k), ",") {
+			if v = strings.TrimSpace(v); v != "" {
+				out = append(out, v)
+			}
 		}
+		return out
 	}
 	return config.Config{
 		ServerURL:          publicURL(getenv),
+		CORSOrigins:        list("PURSUIT_CORS_ORIGINS"),
 		OwnerName:          cmp.Or(get("PURSUIT_OWNER_NAME"), "Adrian"),
 		OwnerEmail:         cmp.Or(get("PURSUIT_OWNER_EMAIL"), "adrian@localhost"),
 		BootstrapName:      cmp.Or(get("PURSUIT_BOOTSTRAP_NAME"), "owner"),
@@ -124,7 +128,7 @@ func configFromEnv(getenv func(string) string) config.Config {
 		SignupsClosed:      on("PURSUIT_SIGNUPS", "closed"),
 		NoDocs:             on("PURSUIT_NO_DOCS", "true"),
 		WebAuthnRPID:       getenv("PURSUIT_WEBAUTHN_RP_ID"),
-		WebAuthnOrigins:    origins,
+		WebAuthnOrigins:    list("PURSUIT_WEBAUTHN_ORIGINS"),
 	}
 }
 

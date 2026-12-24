@@ -19,6 +19,14 @@ export const metadata: Metadata = {
   // Feed readers and bots find the release feed from any docs page.
   alternates: { types: { "application/atom+xml": "/docs/changelog.xml", "application/feed+json": "/docs/changelog.json" } },
   description: "API and CLI reference for pursuit, a job-application tracker you can use hosted or self-host.",
+  // The dashboard's link preview card. Absolute instead of a metadataBase, which would also point a
+  // self-hosted install's feed links above at hirepursuit.app.
+  openGraph: {
+    type: "website",
+    siteName: PRODUCT_NAME,
+    images: [{ url: "https://hirepursuit.app/brand/og.png", width: 1200, height: 630, alt: `${PRODUCT_NAME}. For your higher pursuits.` }],
+  },
+  twitter: { card: "summary_large_image" },
 }
 
 const navbar = (
@@ -26,10 +34,10 @@ const navbar = (
       <>
         <img className="brand-logo brand-logo-light" src="/docs/brand/wordmark.svg" alt={PRODUCT_NAME} />
         <img className="brand-logo brand-logo-dark" src="/docs/brand/wordmark-reverse.svg" alt={PRODUCT_NAME} />
-        <span style={{ marginLeft: 10, opacity: 0.6, fontSize: 13 }}>docs</span>
+        <span className="brand-docs">docs</span>
       </>
     } projectLink="https://github.com/adrianmross/pursuit">
-    <a href="/reference" className="x:text-sm x:font-medium">
+    <a href="/reference" className="nav-reference x:text-sm x:font-medium">
       API reference
     </a>
     <a href="/" className="x:text-sm x:font-medium">

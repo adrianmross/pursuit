@@ -46,6 +46,9 @@ table {
 .brand-logo-dark { display: none; }
 html.dark .brand-logo-light { display: none; }
 html.dark .brand-logo-dark { display: block; }
+.brand-docs { margin-left: 10px; opacity: .6; font-size: 13px; }
+/* No room beside the logo on a phone; the sidebar and footer link to both. */
+@media (max-width: 639px) { .brand-docs, .nav-reference { display: none; } }
 
 .hero-tagline {
   font-family: "Outfit Variable", system-ui, sans-serif;
