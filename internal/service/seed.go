@@ -11,7 +11,11 @@ import (
 // ImportSeed loads the example CSV, then any batch roles whose posting URL
 // is not already present. New batch rows are to_apply.
 func (s *Service) ImportSeed(ctx context.Context) (ImportResult, error) {
-	csvResult, err := s.ImportCSV(ctx, bytes.NewReader(seed.ApplicationsCSV))
+	return s.importSeed(ctx, seed.ApplicationsCSV)
+}
+
+func (s *Service) importSeed(ctx context.Context, applications []byte) (ImportResult, error) {
+	csvResult, err := s.ImportCSV(ctx, bytes.NewReader(applications))
 	if err != nil {
 		return csvResult, err
 	}

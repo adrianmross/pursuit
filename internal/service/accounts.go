@@ -43,10 +43,7 @@ func (s *Service) Accounts() *account.Accounts {
 		},
 		Passkeys: s.Passkeys,
 		// A demo sandbox starts with the example data so it isn't empty.
-		Demo: &account.Demo{Seed: func(ctx context.Context) error {
-			_, err := s.ImportSeed(ctx)
-			return err
-		}},
+		Demo: &account.Demo{Seed: s.seedDemo},
 	}
 }
 

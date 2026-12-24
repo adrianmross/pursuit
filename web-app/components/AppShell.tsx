@@ -24,6 +24,7 @@ import { Button } from "@adrianmross/appkit-ui/ui/button"
 import { Die, Sketch, Track } from "@/components/Sketch"
 import { TrailArt } from "@/components/TourArt"
 import { SECTIONS } from "@/components/settings/sections"
+import { useParked } from "@/lib/features"
 import { applicationHref } from "@/lib/links"
 import { QUALIFIERS } from "@/lib/search"
 import { label, statusesInCategory, type Application, type Page } from "@/lib/types"
@@ -124,7 +125,9 @@ const SEARCH: SearchSource<Application> = {
 // A step points at [data-tour=target] on a page matching `match`. An empty
 // account has no table or application to point at, so those steps go.
 async function tourSteps(isDemo: boolean): Promise<TourStep[]> {
-  const first = await api<Page<Application>>("/v1/applications?limit=1").then((p) => p.data?.[0], () => undefined)
+  // One with a round coming up has more to show than the newest, which is often still empty.
+  const apps = await api<Page<Application>>("/v1/applications?limit=50").then((p) => p.data ?? [], () => [])
+  const first = apps.find((a) => Object.values(a.interviews ?? {}).some((c) => c.done < c.total)) ?? apps[0]
   const steps: (TourStep & { needsApp?: boolean })[] = [
     { target: "get-started", route: "/start", match: /^\/start$/, title: "Your feed", body: "Prompts for your profile, an agent, the terminal and the browser extension. Dismiss what you don't need." },
     { target: "table", route: "/applications", match: /^\/applications$/, title: "Your applications", body: "Every posting you track, by stage. Search with the box above, or press ⌘P for the command palette.", hint: "Open any application to continue.", needsApp: true, advanceOn: /^\/app\// },
@@ -161,9 +164,11 @@ function AddressActions() {
 }
 
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const { isDemo } = useAuth()
+  const { isDemo, me } = useAuth()
   const router = useRouter()
   const pathname = usePathname()
+  const parked = useParked(!!me)
+  const sections = parked ? SECTIONS.filter((s) => s.id !== "experimental" && s.id !== "plan") : SECTIONS
   useEffect(() => () => void (lastPath = pathname), [pathname])
   // History keeps the table's filters and scroll, but only when the table is
   // what history would return to; otherwise open it fresh.
@@ -267,7 +272,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         { label: "Questions", icon: <MessageSquareText />, onSelect: () => router.push("/profile/questions") },
         { label: "Connect an agent", icon: <Bot />, onSelect: () => router.push("/agents") },
       ]}
-      sections={SECTIONS}
+      sections={sections}
       palette={palette}
       onPaletteOpen={loadApps}
       palettePlaceholder="Jump to an application or run a command…"
