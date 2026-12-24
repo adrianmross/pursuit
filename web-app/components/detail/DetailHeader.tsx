@@ -82,6 +82,8 @@ export function DetailHeader({
   application,
   writable,
   canApprove,
+  decision,
+  setDecision,
   onSaveField,
   onPatch,
   onArchive,
@@ -93,6 +95,8 @@ export function DetailHeader({
   application: Application
   writable: boolean
   canApprove: boolean
+  decision: "approve" | "reject" | null
+  setDecision: (decision: "approve" | "reject" | null) => void
   onSaveField: (patch: Record<string, string>) => void
   onPatch: (patch: Record<string, string>) => Promise<unknown>
   onArchive: () => void
@@ -101,7 +105,6 @@ export function DetailHeader({
   onDelete: () => Promise<void>
   onRoundsChange: () => Promise<void>
 }) {
-  const [decision, setDecision] = useState<"approve" | "reject" | null>(null)
   const [note, setNote] = useState("")
   const [deleting, setDeleting] = useState(false)
   // Which chooser view a shortcut opened, or null while it's closed.

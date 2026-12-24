@@ -1,5 +1,13 @@
 [
   {
+    "id": "v0.12.0",
+    "release": "0.12.0",
+    "at": "2026-12-24T00:00:00Z",
+    "title": "Hire Pursuit 0.12 is here",
+    "body": "Bring in applications from a file, see when one is waiting for your approval, and follow the new hosted quick start.",
+    "href": "/docs/changelog#0120"
+  },
+  {
     "id": "v0.10.0",
     "release": "0.10.0",
     "at": "2026-11-20T00:00:00Z",

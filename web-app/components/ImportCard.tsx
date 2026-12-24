@@ -21,7 +21,7 @@ export function ImportCard({ importer }: { importer: (typeof IMPORTERS)[number] 
     setResult(null)
     try {
       const text = await file.text()
-      const imported = await api<ImportResult>(importer.path, { rawBody: { text, contentType: importer.contentType } })
+      const imported = await api<ImportResult>(importer.path, { method: "POST", rawBody: { text, contentType: importer.contentType } })
       setResult(imported)
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Import failed")

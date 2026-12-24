@@ -98,6 +98,9 @@ export function useRounds(appId: string, stage: number, onChange?: () => Promise
       }
       await api(base, { method: "POST", body: { stage: key } })
     })
+  // One stored round, for the outline, which lists only stored ones. On a stage
+  // already passed it is a round that happened, so it starts done.
+  const addOne = (key: string, piece: number) => run(() => api(base, { method: "POST", body: { stage: key, done: piece < stage } }))
   const toggle = (r: Interview) =>
     run(() => api(`/v1/rounds/${encodeURIComponent(r.id)}`, { method: "PATCH", body: { version: r.version, done: !r.done_at } }))
   async function remove(key: string) {
@@ -107,15 +110,14 @@ export function useRounds(appId: string, stage: number, onChange?: () => Promise
     if (hasDetails(r) && armed !== r.id) return setArmed(r.id)
     void run(() => api(`/v1/rounds/${encodeURIComponent(r.id)}?version=${r.version}`, { method: "DELETE" }))
   }
-  // How many rounds in all, counting each stage's implied one; the pies show
-  // which are done.
+  // How many rounds are stored. A stage's implied round is not one you added.
   function summary() {
     if (!list) return "Loading…"
-    const total = ROUND_STAGES.reduce((n, [key]) => n + shownRounds(storedFor(list, key)), 0)
-    return `${total} rounds`
+    if (!list.length) return "No rounds yet"
+    return `${list.length} ${list.length === 1 ? "round" : "rounds"}`
   }
 
-  return { list, busy, armed, error, fetchRounds, run, storedFor, add, toggle, remove, summary }
+  return { list, busy, armed, error, fetchRounds, run, storedFor, add, addOne, toggle, remove, summary }
 }
 
 export type RoundsApi = ReturnType<typeof useRounds>
