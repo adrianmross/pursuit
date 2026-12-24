@@ -637,7 +637,7 @@ function useFocus(id: string | undefined) {
 // show; All puts the next step, the outline and the notes together.
 // `only` shows one tab as a card of its own (Settings, Details). `tick` changes
 // whenever any of these cards changes something, so the others refetch.
-export function OutlineCard({ application, writable, onChange, onSaveNotes, onPatch, only, tick = 0 }: { application: Application; writable: boolean; onChange: () => Promise<void>; onSaveNotes: (notes: string) => Promise<unknown>; onPatch: (patch: Record<string, unknown>) => Promise<unknown>; only?: Exclude<View, "all">; tick?: number }) {
+export function OutlineCard({ application, writable, onChange, onSaveNotes, onPatch, onApprove, only, tick = 0 }: { application: Application; writable: boolean; onChange: () => Promise<void>; onSaveNotes: (notes: string) => Promise<unknown>; onPatch: (patch: Record<string, unknown>) => Promise<unknown>; onApprove?: () => void; only?: Exclude<View, "all">; tick?: number }) {
   // This application's own stage names and skipped stages. The status each
   // stands for never changes; only what it is called and whether it shows.
   const plan = application.stage_plan
@@ -799,8 +799,9 @@ export function OutlineCard({ application, writable, onChange, onSaveNotes, onPa
   const sorted = (list: { r: Interview; n: number }[]) => (prefs.sort === "date" ? byDate(list) : list)
   const notesRounds = sorted(prefs.hideLeftOut ? ordered.filter(({ r }) => r.in_notes !== false) : ordered)
 
-  // Everything waiting on you: open tasks, form questions prepare could not
-  // answer, and questions in your notes still without an answer.
+  // Everything waiting on you: your approval, open tasks, form questions
+  // prepare could not answer, and questions in your notes still without an
+  // answer. Approval comes first unless the form still needs an answer.
   const allTasks = tasks.list ?? []
   const openTasks = allTasks.filter((t) => !t.done_at)
   const toAnswer = form.filter((q) => q.required && !q.answer)
@@ -809,15 +810,18 @@ export function OutlineCard({ application, writable, onChange, onSaveNotes, onPa
     ...looseQuestions.filter((q) => !q.answer).map((q) => ({ q, stage: ANYTIME, note: "about" })),
     ...ordered.flatMap(({ r }) => (r.questions ?? []).filter((q) => !q.answer).map((q) => ({ q, stage: r.stage, note: r.id }))),
   ]
-  const nextTask = openTasks.find((t) => t.stage === currentKey) ?? openTasks.find((t) => t.stage === ANYTIME) ?? openTasks[0]
-  const next = nextTask
-    ? { title: nextTask.title, where: stageName(nextTask.stage) }
-    : toAnswer[0]
-      ? { title: `Answer: ${toAnswer[0].prompt}`, where: "Apply" }
-      : unanswered[0]
-        ? { title: `Answer: ${unanswered[0].q.prompt}`, where: stageName(unanswered[0].stage) }
-        : null
-  const waiting = openTasks.length + toAnswer.length + unanswered.length
+  const approveNext = !!onApprove && !toAnswer.length
+  const nextTask = approveNext ? undefined : (openTasks.find((t) => t.stage === currentKey) ?? openTasks.find((t) => t.stage === ANYTIME) ?? openTasks[0])
+  const next = approveNext
+    ? { title: "Approve this application", where: stageName("awaiting_review") }
+    : nextTask
+      ? { title: nextTask.title, where: stageName(nextTask.stage) }
+      : toAnswer[0]
+        ? { title: `Answer: ${toAnswer[0].prompt}`, where: "Apply" }
+        : unanswered[0]
+          ? { title: `Answer: ${unanswered[0].q.prompt}`, where: stageName(unanswered[0].stage) }
+          : null
+  const waiting = (onApprove ? 1 : 0) + openTasks.length + toAnswer.length + unanswered.length
   const questionCount = looseQuestions.length + ordered.reduce((n, { r }) => n + (r.questions?.length ?? 0), 0) + form.length
   useFocus(view === "tasks" && !only ? nextTask?.id : undefined)
   // NEXT in All jumps to the task in the outline, under its stage or round,
@@ -885,6 +889,7 @@ export function OutlineCard({ application, writable, onChange, onSaveNotes, onPa
     requestAnimationFrame(() => requestAnimationFrame(() => (document.getElementById(`mark-${target}`) ?? document.getElementById(`task-${target}`))?.scrollIntoView({ block: "center", behavior: "smooth" })))
   }
   const jumpToNext = () => {
+    if (approveNext) return onApprove?.()
     if (!nextTask) return setPrefs({ view: "tasks" })
     setShut((x) => ({ ...x, [nextTask.stage]: false }))
     setMarked(nextTask.id)
@@ -1029,6 +1034,12 @@ export function OutlineCard({ application, writable, onChange, onSaveNotes, onPa
   const doneCount = allTasks.filter((t) => t.done_at).length
   const tasksView = (
     <div className="flex flex-col gap-4">
+      {onApprove && (
+        <section className="flex flex-col">
+          <h3 className="pb-1 text-xs text-muted-foreground">Approval</h3>
+          <Row lead={<span aria-hidden className="mt-0.5 size-4 shrink-0 rounded-[5px] border border-dashed border-muted-foreground" />} title="Approve this application" sub="Prepared and ready for you to look over" onClick={onApprove} />
+        </section>
+      )}
       {groups.map((g) => (
         <section key={g.key} className="flex flex-col">
           <h3 className="flex items-center gap-1.5 pb-1 text-xs text-muted-foreground">
@@ -1051,7 +1062,7 @@ export function OutlineCard({ application, writable, onChange, onSaveNotes, onPa
           ))}
         </section>
       ))}
-      {!groups.length && <p className="text-sm text-muted-foreground">Nothing waiting on you.</p>}
+      {!groups.length && !onApprove && <p className="text-sm text-muted-foreground">Nothing waiting on you.</p>}
       {/* Sits right under the last task, not a group's gap away. */}
       <div className={cn("flex flex-col", groups.length > 0 && "-mt-4")}>
         {writable && <AddTaskRow where={`stage:${taskStage}`} places={taskPlaces} onAdd={addTask} />}
@@ -1228,11 +1239,11 @@ export function OutlineCard({ application, writable, onChange, onSaveNotes, onPa
                 {writable && (
                   <span className={cn("shrink-0 gap-0.5 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100", shut[key] && hasKids ? "hidden group-focus-within:flex group-hover:flex" : "flex")}>
                     {i > 0 && !offer && (
-                      <Button size="icon-xs" variant="ghost" aria-label={`Add a ${name} round`} title="Add a round" disabled={rounds.busy} onClick={() => { setShut((x) => ({ ...x, [key]: false })); void rounds.add(key, i) }}>
+                      <Button size="icon-xs" variant="ghost" aria-label={`Add a round to ${name}`} title="Add a round" disabled={rounds.busy} onClick={() => { setShut((x) => ({ ...x, [key]: false })); void rounds.addOne(key, i) }}>
                         <AddRoundIcon className="size-3.5" />
                       </Button>
                     )}
-                    <Button size="icon-xs" variant="ghost" aria-label={`Add a ${name} task`} title="Add a task" onClick={() => { setShut((x) => ({ ...x, [key]: false })); setAddingAt(`stage:${key}`) }}>
+                    <Button size="icon-xs" variant="ghost" aria-label={`Add a task to ${name}`} title="Add a task" onClick={() => { setShut((x) => ({ ...x, [key]: false })); setAddingAt(`stage:${key}`) }}>
                       <ListPlus className="size-3.5" />
                     </Button>
                   </span>
