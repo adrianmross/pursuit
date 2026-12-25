@@ -4,6 +4,7 @@ import { useState, useSyncExternalStore } from "react"
 import { CircleAlert, ShieldCheck, Trash2 } from "lucide-react"
 import { api, serverUrl } from "@adrianmross/appkit-ui"
 import type { Token } from "@/lib/types"
+import { AgentArt } from "@/components/Doodles"
 import { CommandBlock } from "@adrianmross/appkit-ui"
 import { Secret } from "@adrianmross/appkit-ui"
 import { Alert, AlertDescription } from "@adrianmross/appkit-ui/ui/alert"
@@ -116,11 +117,16 @@ export function AgentSetup() {
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
-      <div>
-        <h1 className="text-xl font-semibold">Connect an agent</h1>
-        <p className="text-sm text-muted-foreground">
-          Hand Pursuit to a coding agent. It can track and prepare applications. You still approve every submission here.
-        </p>
+      <div className="flex items-center gap-4">
+        <div className="group/art w-16 shrink-0" data-top>
+          <AgentArt />
+        </div>
+        <div>
+          <h1 className="text-xl font-semibold">Connect an agent</h1>
+          <p className="text-sm text-muted-foreground">
+            Hand Pursuit to a coding agent. It can track and prepare applications. You still approve every submission here.
+          </p>
+        </div>
       </div>
       <Tabs defaultValue="prompt">
         <TabsList>

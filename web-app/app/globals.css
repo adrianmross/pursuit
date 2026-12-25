@@ -1,3 +1,26 @@
 /* The design system lives in appkit-ui: Tailwind, the fonts, the tokens and
    the keyframes. Override a token below this import. See docs/brand/README.md. */
 @import "@adrianmross/appkit-ui/theme.css";
+
+/* The drawings in components/Doodles.tsx and the 404. Each plays once and ends on the finished drawing. */
+@keyframes hop {
+  from { transform: translate(-40px, 0); }
+  25% { transform: translate(-30px, -16px); }
+  50% { transform: translate(-20px, 0); }
+  75% { transform: translate(-10px, -16px); }
+}
+@keyframes look {
+  from { transform: translateX(-60px); }
+  60% { transform: translateX(28px); }
+}
+@keyframes drop-in {
+  from { transform: translateY(-26px) rotate(-8deg); opacity: 0; }
+  40% { opacity: 1; }
+}
+@keyframes click-in {
+  from { transform: translate(9px, 7px) rotate(8deg); }
+}
+@keyframes blink {
+  20%, 60% { transform: scaleY(0.1); }
+  40% { transform: scaleY(1); }
+}

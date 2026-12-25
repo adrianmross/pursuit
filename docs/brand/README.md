@@ -37,6 +37,8 @@ The brand says "job search" through its words, not through pictures: no briefcas
 
 **Progress is pieces.** Each application carries a progress mark that fills from the bottom of the ring, counter-clockwise, up to the tail: Apply 0, Prepared 1, Applied 2, Screening 3, Interviewing 4, Final 5, Offer 6 (the gold tail). Rounds split any segment into sub-arcs that fill as each one is done. An outcome never clears the stage: it recolours the current segment. Waiting and Needs input are amber; Failed, Rejected, Withdrawn and Ghosted are red. Offer is the only gold chip. Outside the mark, status chips are told apart by lightness and outline, not hue.
 
+**Drawings mark a pause.** The hand-drawn board pieces (`web-app/components/Doodles.tsx`) go on a screen with nothing on it yet, nothing left on it or nothing found, and beside the heading of a setup page. One to a screen, never next to someone's data. Each moves once as it arrives, then holds still, and reduced motion shows it finished. They may touch gold and forest; the interface around them still doesn't.
+
 **Type.** Outfit for headings (`display`, `title`, `heading`), whose round bowls match the mark; Inter for interface text (`body`, `small`, `label`); JetBrains Mono for commands, IDs and scores (`code`).
 
 **Shape.** Cards: `radius-md` on `surface-card` with a `line` border, no shadow. Chips: `radius-pill`. 4px spacing base; cards pad `space-4`, sit `space-6` apart, pages have `space-8` gutters. Every control shows a 2px `focus` ring.

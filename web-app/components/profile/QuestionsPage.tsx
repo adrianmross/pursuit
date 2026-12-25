@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react"
 import Link from "next/link"
-import { FileText, Link2, MessageSquare, MessageSquarePlus, Plus, Search, SearchX, Sparkles, Trash2, Users } from "lucide-react"
+import { FileText, Link2, MessageSquare, Plus, Search, Sparkles, Trash2, Users } from "lucide-react"
 import { api } from "@adrianmross/appkit-ui"
 import { useSimilar, type Match } from "@/lib/features"
 import { cn } from "@adrianmross/appkit-ui"
@@ -13,6 +13,7 @@ import { Button } from "@adrianmross/appkit-ui/ui/button"
 import { Spinner } from "@adrianmross/appkit-ui/ui/spinner"
 import { ButtonGroup } from "@adrianmross/appkit-ui/ui/button-group"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@adrianmross/appkit-ui/ui/dialog"
+import { NoMatch, QuestionCard } from "@/components/Doodles"
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@adrianmross/appkit-ui/ui/empty"
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@adrianmross/appkit-ui/ui/field"
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput, InputGroupTextarea } from "@adrianmross/appkit-ui/ui/input-group"
@@ -329,8 +330,8 @@ export function QuestionsForm({ mode }: { mode: "profile" | "questions" }) {
         {!profile && q && !matches && (
           <Empty className="border">
             <EmptyHeader>
-              <EmptyMedia variant="icon">
-                <SearchX />
+              <EmptyMedia>
+                <NoMatch />
               </EmptyMedia>
               <EmptyTitle>No answers match “{query.trim()}”</EmptyTitle>
               <EmptyDescription>
@@ -354,8 +355,8 @@ export function QuestionsForm({ mode }: { mode: "profile" | "questions" }) {
             {others.length === 0 ? (
               <Empty className="p-6 md:p-6">
                 <EmptyHeader>
-                  <EmptyMedia variant="icon">
-                    <MessageSquarePlus />
+                  <EmptyMedia>
+                    <QuestionCard />
                   </EmptyMedia>
                   <EmptyTitle>No questions yet</EmptyTitle>
                   <EmptyDescription>

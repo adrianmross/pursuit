@@ -74,7 +74,9 @@ const emptyArt = (
     <g transform="translate(-2 -152)">
       <Track y={164} count={7} />
     </g>
-    <Die x={174} y={22} size={24} tilt={14} pips={1} />
+    <g className="[transform-box:fill-box] [transform-origin:center] motion-safe:animate-[roll-in_900ms_cubic-bezier(.3,1.4,.5,1)_150ms_both]">
+      <Die x={174} y={22} size={24} tilt={14} pips={1} />
+    </g>
   </Sketch>
 )
 
