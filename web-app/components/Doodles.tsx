@@ -1,13 +1,16 @@
 // The small drawings around the app, in the error pages' hand-drawn style: plain strokes
 // in currentColor with a touch of the brand gold and forest, roughened by <Sketch>.
 //
-// Where they go: a screen with nothing on it yet, nothing left on it, or nothing found.
-// One to a screen, never beside someone's data. Each moves once as it arrives and then
-// holds still; reduced motion shows it finished. Two sizes: a 64-unit spot, or a
-// 200-unit scene on a board track.
+// Three places for them:
+// - A pause: a screen with nothing on it yet, nothing left on it, or nothing found.
+// - A moment: a change the person is watching happen (components/Moments.tsx), shown
+//   in a toast that leaves by itself.
+// - A wait: two dice rolling while a section loads.
+// One to a place. Everything but the dice moves once as it arrives and then holds still;
+// reduced motion shows it finished. Sizes: a 64-unit spot, or a scene 200 to 240 wide.
 import { Die, Sketch, Track } from "@/components/Sketch"
 
-const ART_STROKE = { stroke: "currentColor", strokeWidth: 2.5, strokeLinecap: "round", strokeLinejoin: "round" } as const
+export const ART_STROKE = { stroke: "currentColor", strokeWidth: 2.5, strokeLinecap: "round", strokeLinejoin: "round" } as const
 
 // A résumé with a head-and-shoulders photo and a gold sparkle.
 export function ProfileArt() {
@@ -114,12 +117,25 @@ export function AllCleared() {
   )
 }
 
-// A pawn: the person playing. Stands on `y`.
-function Pawn({ x, y }: { x: number; y: number }) {
+// Plays one keyframe animation on what's inside it. Reduced motion skips straight to the end.
+export function Move({ name, t, wait = 0, ease = "ease-out", origin = "center", count = 1, style, children }: { name: string; t: number; wait?: number; ease?: string; origin?: string; count?: number | "infinite"; style?: Record<string, string>; children: React.ReactNode }) {
   return (
-    <g {...ART_STROKE} strokeWidth={3} transform={`translate(${x} ${y})`}>
+    <g className="[transform-box:fill-box] motion-safe:[animation:var(--move)]" style={{ transformOrigin: origin, "--move": `${name} ${t}s ${ease} ${wait}s ${count} both`, ...style } as React.CSSProperties}>
+      {children}
+    </g>
+  )
+}
+
+export const SPRING = "cubic-bezier(.3,1.4,.5,1)"
+
+// A pawn: the person playing. Stands on `y`.
+export function Pawn({ x, y, scale = 1, face }: { x: number; y: number; scale?: number; face?: "awake" | "asleep" }) {
+  return (
+    <g {...ART_STROKE} strokeWidth={3} transform={`translate(${x} ${y}) scale(${scale})`}>
       <path d="M-5 -24 C-6 -14 -10 -9 -12 -3 H12 C10 -9 6 -14 5 -24 Z" className="fill-background" />
       <circle cx="0" cy="-32" r="9" className="fill-background" />
+      {face === "awake" && <path d="M-3.2 -32 h.01 M3.2 -32 h.01" />}
+      {face === "asleep" && <path d="M-6 -32 q2 2 4 0 M2 -32 q2 2 4 0" strokeWidth="1.8" />}
       <path d="M-14 0 H14" stroke="var(--brand-forest)" strokeWidth="5" />
     </g>
   )
@@ -217,6 +233,138 @@ export function FileTray({ lifted }: { lifted?: boolean }) {
         </g>
         <path d="M6 44 H20 L24 50 H40 L44 44 H58 V58 H6 Z" className="fill-background" />
         <path d="M12 58 H52" stroke="var(--brand-forest)" strokeWidth="4" />
+      </g>
+    </Sketch>
+  )
+}
+
+// The start page's sky: the sun comes up by day; late at night it sets, the moon
+// rises and the pawn puts its nightcap on.
+export function Sky({ night }: { night: boolean }) {
+  const sun = (
+    <g stroke="var(--brand-gold)" strokeWidth="3" strokeLinecap="round">
+      <circle cx="180" cy="46" r="17" fill="var(--brand-gold)" stroke="none" />
+      <path d="M180 20 v-7 M206 46 h7 M198 28 l5 -5 M162 28 l-5 -5 M154 46 h-7" />
+    </g>
+  )
+  return (
+    <Sketch viewBox="16 8 208 122" roughness={2.5} className="w-full">
+      <path d="M20 126 C70 112 170 112 220 126" {...ART_STROKE} strokeWidth={3} />
+      {night ? (
+        <>
+          <g className="motion-reduce:hidden">
+            <Move name="art-sunset" t={1.2} wait={0.2} ease="ease-in">
+              {sun}
+            </Move>
+          </g>
+          <Move name="art-ascend" t={1} wait={1.1}>
+            <path d="M178 26 A22 22 0 1 0 198 60 A17 17 0 0 1 178 26 Z" {...ART_STROKE} strokeWidth={3} fill="var(--brand-gold)" />
+          </Move>
+        </>
+      ) : (
+        <Move name="art-ascend" t={1} wait={0.2}>
+          {sun}
+        </Move>
+      )}
+      <Pawn x={100} y={117} scale={1.25} face={night ? "asleep" : "awake"} />
+      {night && (
+        <>
+          <Move name="art-drop" t={0.5} wait={1.5}>
+            <g {...ART_STROKE} strokeWidth={3}>
+              <path d="M89 70 C92 52 104 48 124 60 C116 60 112 64 111 70 Z" fill="var(--brand-forest)" />
+              <circle cx="125" cy="62" r="4.5" className="fill-background" />
+            </g>
+          </Move>
+          <Move name="art-pop" t={0.4} wait={2}>
+            <path d="M128 46 h7 l-7 8 h7" {...ART_STROKE} />
+          </Move>
+          <Move name="art-pop" t={0.4} wait={2.25}>
+            <path d="M138 34 h9 l-9 10 h9" {...ART_STROKE} />
+          </Move>
+        </>
+      )}
+    </Sketch>
+  )
+}
+
+// A day with nothing on it: the parasol goes up.
+export function DayOff() {
+  return (
+    <Sketch viewBox="26 14 188 120" roughness={2.5} className="w-full">
+      <g {...ART_STROKE} strokeWidth={3}>
+        <path d="M30 128 H210 M146 128 L134 42" />
+        <g transform="translate(134 54) rotate(-8)">
+          <Move name="art-open" t={0.6} wait={0.15} ease={SPRING}>
+            <path d="M-58 8 C-50 -34 50 -34 58 8 Z" className="fill-background" />
+            <path d="M-20 8 C-18 -24 18 -24 20 8 Z" fill="var(--brand-gold)" />
+          </Move>
+        </g>
+        <path d="M166 110 H184 L181 127 H169 Z" className="fill-background" />
+        <path d="M176 109 L182 96" stroke="var(--brand-gold)" />
+      </g>
+      <Pawn x={100} y={125} scale={1.25} face="asleep" />
+    </Sketch>
+  )
+}
+
+// A day with a round on it: two pawns, a question and an answer.
+export function InterviewDay() {
+  return (
+    <Sketch viewBox="8 12 224 136" roughness={2.5} className="w-full">
+      <g transform="translate(10 0)">
+        <Track y={130} count={11} />
+      </g>
+      <Move name="art-nod" t={0.6} wait={0.2} ease="ease-in-out" origin="50% 100%">
+        <Pawn x={70} y={127} scale={1.25} face="awake" />
+      </Move>
+      <Move name="art-nod" t={0.6} wait={1.2} ease="ease-in-out" origin="50% 100%">
+        <Pawn x={170} y={127} scale={1.25} face="awake" />
+      </Move>
+      <g {...ART_STROKE} strokeWidth={3}>
+        <Move name="art-pop" t={0.45} wait={0.4}>
+          <path d="M73 30 h38 a5 5 0 0 1 5 5 v18 a5 5 0 0 1 -5 5 h-22 l-8 9 l-2 -9 h-6 a5 5 0 0 1 -5 -5 v-18 a5 5 0 0 1 5 -5 z" className="fill-background" />
+          <path d="M88 41 a5 5 0 1 1 6 4 v3 M94 53 v.01" />
+        </Move>
+        <Move name="art-pop" t={0.45} wait={1.3}>
+          <path d="M131 20 h38 a5 5 0 0 1 5 5 v18 a5 5 0 0 1 -5 5 h-8 l-2 9 l-8 -9 h-20 a5 5 0 0 1 -5 -5 v-18 a5 5 0 0 1 5 -5 z" className="fill-background" />
+          <path d="M150 26 v9 M150 42 v.01" stroke="var(--brand-gold)" strokeWidth="4" />
+        </Move>
+      </g>
+    </Sketch>
+  )
+}
+
+// A robot at its laptop, pages stacking up beside it. The tick lands once the work is `done`.
+export function RobotAtWork({ done }: { done?: boolean }) {
+  return (
+    <Sketch viewBox="28 40 184 92" roughness={2.5} className="w-full">
+      <g {...ART_STROKE} strokeWidth={3}>
+        <path d="M34 126 H206" />
+        <g transform="translate(76 122)">
+          <path d="M0 -58 V-66" />
+          <circle cx="0" cy="-68" r="4.5" fill="var(--brand-gold)" stroke="none" />
+          <path d="M-9 -34 C-11 -22 -16 -12 -18 -3 H18 C16 -12 11 -22 9 -34 Z" className="fill-background" />
+          <rect x="-15" y="-58" width="30" height="25" rx="8" className="fill-background" />
+          <Move name="blink" t={0.7} wait={0.4} ease="ease-in-out">
+            <path d="M-6 -46 h.01 M6 -46 h.01" strokeWidth="5" />
+          </Move>
+          <path d="M-20 0 H20" stroke="var(--brand-forest)" strokeWidth="5" />
+        </g>
+        <rect x="100" y="94" width="26" height="18" rx="3" className="fill-background" />
+        <path d="M96 122 L102 112 H126 L130 122 Z" className="fill-background" />
+        {[2, -4, 1].map((tilt, i) => (
+          <g key={i} transform={`translate(170 ${114 - i * 9}) rotate(${tilt})`}>
+            <Move name="art-sheet" t={0.6} wait={0.3 + i * 0.45}>
+              <rect x="-24" y="-8" width="48" height="13" rx="3" className="fill-background" />
+            </Move>
+          </g>
+        ))}
+        {done && (
+          <Move name="art-pop" t={0.45} wait={1.9}>
+            <circle cx="172" cy="72" r="10" fill="var(--brand-gold)" stroke="none" />
+            <path d="M167 72 l4 4 l7 -8" className="stroke-black" />
+          </Move>
+        )}
       </g>
     </Sketch>
   )

@@ -6,7 +6,7 @@ import { EditorView } from "@codemirror/view"
 import { MergeView, unifiedMergeView } from "@codemirror/merge"
 import { api } from "@adrianmross/appkit-ui"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@adrianmross/appkit-ui/ui/dialog"
-import { Spinner } from "@adrianmross/appkit-ui/ui/spinner"
+import { RollingDice } from "@/components/RollingDice"
 
 type Side = { title: string; text: string; source?: string }
 type Comparison = { default: Side; current: Side; same: boolean }
@@ -65,15 +65,16 @@ export function CompareDialog({ appId, kind, open, onOpenChange }: { appId: stri
             {cmp ? `What changes from ${cmp.default.title} (main) to ${cmp.current.title} (this application). Text only: layout and styling aren't compared.` : `Reading both files…`}
           </DialogDescription>
         </DialogHeader>
-        {error ? (
-          <p className="text-sm text-destructive">{error}</p>
-        ) : !cmp ? (
-          <Spinner className="mx-auto my-8 text-muted-foreground" />
-        ) : cmp.same ? (
-          <p className="py-6 text-center text-sm text-muted-foreground">Same text as your main {what}.</p>
-        ) : (
-          <Diff cmp={cmp} />
-        )}
+        <div className="relative">
+          <RollingDice show={!cmp && !error} />
+          {error ? (
+            <p className="text-sm text-destructive">{error}</p>
+          ) : !cmp ? null : cmp.same ? (
+            <p className="py-6 text-center text-sm text-muted-foreground">Same text as your main {what}.</p>
+          ) : (
+            <Diff cmp={cmp} />
+          )}
+        </div>
       </DialogContent>
     </Dialog>
   )

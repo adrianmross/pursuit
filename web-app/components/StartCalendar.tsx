@@ -6,6 +6,7 @@ import { ChevronLeft, ChevronRight, Maximize2, Minimize2 } from "lucide-react"
 import { api } from "@adrianmross/appkit-ui"
 import { cn } from "@adrianmross/appkit-ui"
 import type { Application, Interview, Page, Task } from "@/lib/types"
+import { DayOff, InterviewDay } from "@/components/Doodles"
 import { Button } from "@adrianmross/appkit-ui/ui/button"
 import { ButtonGroup } from "@adrianmross/appkit-ui/ui/button-group"
 import { Card, CardContent } from "@adrianmross/appkit-ui/ui/card"
@@ -30,9 +31,9 @@ const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart
 const parseBody = <T,>(b: unknown) => (typeof b === "string" ? JSON.parse(b) : b) as T
 const firstOf = (d: Date) => new Date(d.getFullYear(), d.getMonth(), 1)
 
-// Rounds, due tasks and applied dates across applications, by day.
+// Rounds, due tasks and applied dates across applications, by day. Null until they load.
 function useEvents() {
-  const [events, setEvents] = useState<CalEvent[]>([])
+  const [events, setEvents] = useState<CalEvent[] | null>(null)
   useEffect(() => {
     let live = true
     ;(async () => {
@@ -77,11 +78,13 @@ export function StartCalendar() {
   const today = ymd(new Date())
   const [anchor, setAnchor] = useState(() => new Date())
   const [picked, setPicked] = useState<string | null>(today)
+  // Whether a day was clicked, so today opening by itself doesn't announce that it's empty.
+  const [chosen, setChosen] = useState(false)
   const [expanded, setExpanded] = useState(false)
   const swipe = useRef(0)
   const byDay = useMemo(() => {
     const m = new Map<string, CalEvent[]>()
-    events.forEach((e) => m.set(e.day, [...(m.get(e.day) ?? []), e]))
+    events?.forEach((e) => m.set(e.day, [...(m.get(e.day) ?? []), e]))
     return m
   }, [events])
   const month = firstOf(anchor)
@@ -100,6 +103,7 @@ export function StartCalendar() {
   }
   const weekdays = days.slice(0, 7).map((d) => d.toLocaleDateString(undefined, expanded ? { weekday: "short" } : { weekday: "narrow" }))
   const list = picked ? (byDay.get(picked) ?? []) : []
+  const interview = list.some((e) => e.kind === "round" && !e.done)
   const unit = expanded ? "month" : "week"
 
   return (
@@ -145,7 +149,10 @@ export function StartCalendar() {
             const items = byDay.get(key) ?? []
             const kinds = KINDS.filter(([k]) => items.some((e) => e.kind === k))
             const out = expanded && d.getMonth() !== month.getMonth()
-            const pick = () => setPicked(key === picked ? null : key)
+            const pick = () => {
+              setChosen(true)
+              setPicked(key === picked ? null : key)
+            }
             const number = (
               <span
                 className={cn(
@@ -184,17 +191,32 @@ export function StartCalendar() {
         </div>
         {/* The picked day drops down when there's something on it, each row fading in after the last. Keyed by day so a new pick replays it. */}
         {list.length > 0 && (
-          <div key={picked} className="-mt-1 flex flex-col gap-0.5">
-            {list.map((e, i) => (
-              <Link key={i} href={e.href} style={{ animationDelay: `${i * 60}ms` }} className="flex items-center gap-2.5 rounded-md px-1.5 py-1 text-sm duration-300 animate-in fill-mode-both fade-in slide-in-from-top-1 hover:bg-muted">
-                <span className={cn("h-4 w-1 shrink-0 rounded-full", DOT[e.kind])} />
-                <span className={cn("min-w-0 flex-1 truncate", e.done && "text-muted-foreground line-through")}>
-                  {e.title}
-                  {e.where && <span className="text-muted-foreground"> · {e.where}</span>}
-                </span>
-                <span className="shrink-0 text-xs text-muted-foreground">{KINDS.find(([k]) => k === e.kind)![1]}</span>
-              </Link>
-            ))}
+          <div key={picked} className="-mt-1 flex items-end gap-3">
+            <div className="flex min-w-0 flex-1 flex-col gap-0.5 self-start">
+              {list.map((e, i) => (
+                <Link key={i} href={e.href} style={{ animationDelay: `${i * 60}ms` }} className="flex items-center gap-2.5 rounded-md px-1.5 py-1 text-sm duration-300 animate-in fill-mode-both fade-in slide-in-from-top-1 hover:bg-muted">
+                  <span className={cn("h-4 w-1 shrink-0 rounded-full", DOT[e.kind])} />
+                  <span className={cn("min-w-0 flex-1 truncate", e.done && "text-muted-foreground line-through")}>
+                    {e.title}
+                    {e.where && <span className="text-muted-foreground"> · {e.where}</span>}
+                  </span>
+                  <span className="shrink-0 text-xs text-muted-foreground">{KINDS.find(([k]) => k === e.kind)![1]}</span>
+                </Link>
+              ))}
+            </div>
+            {interview && (
+              <div className="w-28 shrink-0 max-sm:hidden">
+                <InterviewDay />
+              </div>
+            )}
+          </div>
+        )}
+        {events && chosen && picked && list.length === 0 && (
+          <div key={picked} className="flex items-center justify-center gap-4 text-sm text-muted-foreground">
+            <div className="w-28 shrink-0">
+              <DayOff />
+            </div>
+            Nothing on this day.
           </div>
         )}
       </CardContent>

@@ -6,7 +6,7 @@ import { api } from "@adrianmross/appkit-ui"
 import { Button } from "@adrianmross/appkit-ui/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@adrianmross/appkit-ui/ui/dialog"
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@adrianmross/appkit-ui/ui/empty"
-import { Spinner } from "@adrianmross/appkit-ui/ui/spinner"
+import { RollingDice } from "@/components/RollingDice"
 
 type Stored = { filename?: string; content_type?: string; body: string }
 
@@ -97,15 +97,10 @@ export function FilePreview({
           <DialogTitle className="truncate">{title}</DialogTitle>
           {description && <DialogDescription>{description}</DialogDescription>}
         </DialogHeader>
-        {error ? (
-          <p className="text-sm text-destructive">{error}</p>
-        ) : file ? (
-          <Body blob={file.blob} type={file.type} />
-        ) : (
-          <div className="flex h-40 items-center justify-center">
-            <Spinner />
-          </div>
-        )}
+        <div className="relative min-w-0">
+          <RollingDice show={!file && !error} />
+          {error ? <p className="text-sm text-destructive">{error}</p> : file && <Body blob={file.blob} type={file.type} />}
+        </div>
         <DialogFooter>
           <Button variant="outline" disabled={!file} onClick={() => file && saveBlob(file.blob, file.filename)}>
             <Download /> Download

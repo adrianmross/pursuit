@@ -24,3 +24,39 @@
   20%, 60% { transform: scaleY(0.1); }
   40% { transform: scaleY(1); }
 }
+
+/* More of them, and the moments in components/Moments.tsx. Prefixed: Tailwind owns names like spin and bounce. */
+@keyframes art-drop { from { transform: translateY(-70px); opacity: 0; } 30% { opacity: 1; } 75% { transform: translateY(3px); } }
+@keyframes art-turn { from { transform: rotate(-360deg); } }
+@keyframes art-burst { from { transform: translate(var(--x), -50px) scale(0); } 50% { transform: translate(calc(var(--x) * 0.2), -46px) rotate(140deg); } }
+@keyframes art-stamp { from { transform: none; } 35%, 75% { transform: translate(-62px, -34px); } 50%, 60% { transform: translate(-62px, -2px); } }
+@keyframes art-show { from { opacity: 0; } }
+@keyframes art-pop { from { transform: scale(0); } 70% { transform: scale(1.2); } }
+@keyframes art-rise { 0%, 25% { transform: rotate(-90deg); } 60% { transform: rotate(9deg); } 80% { transform: rotate(-4deg); } }
+@keyframes art-put-in { from { transform: translate(-78px, -6px) rotate(-10deg); } 45% { transform: translate(0, -44px); } }
+@keyframes art-lid { 0%, 55% { transform: translate(58px, 14px) rotate(62deg); } 85% { transform: translate(0, -8px); } }
+@keyframes art-sheet { from { transform: translate(-62px, -14px) rotate(-14deg); opacity: 0; } 25% { opacity: 1; } }
+@keyframes art-float { from { transform: translate(90px, -8px); opacity: 0; } 30% { opacity: 0.9; } 55% { transform: translate(30px, 7px); } 80% { transform: translate(8px, -5px); } }
+@keyframes art-lean { 50% { transform: rotate(-12deg); } }
+@keyframes art-nod { 50% { transform: rotate(7deg); } }
+@keyframes art-open { from { transform: scaleX(0.08); } }
+@keyframes art-walk { from { transform: translateX(var(--walk)); } }
+@keyframes art-hop { 50% { transform: translateY(-20px); } }
+@keyframes art-sunset { 70% { opacity: 1; } to { transform: translate(-30px, 70px); opacity: 0; } }
+@keyframes art-ascend { from { transform: translate(30px, 70px); opacity: 0; } }
+/* The loading dice, which loop: each ends where it starts, at rest, so there is no jump. */
+@keyframes art-throw { 18% { transform: translateX(-34px); } 66%, 100% { transform: none; } }
+@keyframes art-toss {
+  0%, 34%, 58%, 70%, 100% { transform: none; animation-timing-function: ease-out; }
+  18% { transform: translateY(-34px); animation-timing-function: ease-in; }
+  47% { transform: translateY(-16px); animation-timing-function: ease-in; }
+  64% { transform: translateY(-5px); animation-timing-function: ease-in; }
+}
+@keyframes art-tumble {
+  from { transform: none; animation-timing-function: ease-in-out; }
+  18% { transform: rotate(-50deg); animation-timing-function: cubic-bezier(0.25, 0.5, 0.45, 1); }
+  70% { transform: rotate(728deg); animation-timing-function: ease-in-out; }
+  79% { transform: rotate(716deg); animation-timing-function: ease-in-out; }
+  87% { transform: rotate(721.5deg); animation-timing-function: ease-in-out; }
+  94%, 100% { transform: rotate(720deg); }
+}
