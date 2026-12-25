@@ -40,8 +40,12 @@ function KnockedOver() {
       <g transform="rotate(-90 92 108)">
         <Ring cx={92} cy={108} stem />
       </g>
-      <Die x={258} y={130} size={40} tilt={-18} pips={1} />
-      <Die x={306} y={106} size={40} tilt={14} pips={1} />
+      <g className="[transform-box:fill-box] [transform-origin:center] motion-safe:animate-[roll-in_900ms_cubic-bezier(.3,1.4,.5,1)_150ms_both]">
+        <Die x={258} y={130} size={40} tilt={-18} pips={1} />
+      </g>
+      <g className="[transform-box:fill-box] [transform-origin:center] motion-safe:animate-[roll-in_900ms_cubic-bezier(.3,1.4,.5,1)_300ms_both]">
+        <Die x={306} y={106} size={40} tilt={14} pips={1} />
+      </g>
     </Sketch>
   )
 }

@@ -4,6 +4,7 @@ import { useState, type DragEvent } from "react"
 import { FileUp } from "lucide-react"
 import { apiHeaders, apiUrl } from "@adrianmross/appkit-ui"
 import { cn } from "@adrianmross/appkit-ui"
+import { FileTray } from "@/components/Doodles"
 import { Button } from "@adrianmross/appkit-ui/ui/button"
 import { ButtonGroup } from "@adrianmross/appkit-ui/ui/button-group"
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@adrianmross/appkit-ui/ui/empty"
@@ -66,7 +67,8 @@ export function FileDrop({
       className={cn("border border-dashed transition-colors", compact ? "gap-3 p-4" : "p-6", over && "border-primary bg-primary/5")}
     >
       <EmptyHeader>
-        <EmptyMedia variant="icon">{busy ? <Spinner /> : <FileUp />}</EmptyMedia>
+        {/* On an application's page the drop zone is one card of many, so it keeps its small icon. */}
+        {compact ? <EmptyMedia variant="icon">{busy ? <Spinner /> : <FileUp />}</EmptyMedia> : <EmptyMedia>{busy ? <Spinner /> : <FileTray lifted={over} />}</EmptyMedia>}
         <EmptyTitle>Drop a file here</EmptyTitle>
         <EmptyDescription>{description}</EmptyDescription>
       </EmptyHeader>

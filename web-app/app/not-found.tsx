@@ -43,8 +43,12 @@ function LostTrail() {
       </g>
       <Four x={242} tilt={4} />
       <Track y={164} />
-      <path d="M118 158 L198 146" stroke="var(--brand-gold)" strokeWidth="22" />
-      <Die x={312} y={166} tilt={16} pips={4} />
+      <g className="[transform-box:fill-box] [transform-origin:center] motion-safe:animate-[drop-in_600ms_cubic-bezier(.3,1.4,.5,1)_200ms_both]">
+        <path d="M118 158 L198 146" stroke="var(--brand-gold)" strokeWidth="22" />
+      </g>
+      <g className="[transform-box:fill-box] [transform-origin:center] motion-safe:animate-[roll-in_900ms_cubic-bezier(.3,1.4,.5,1)_600ms_both]">
+        <Die x={312} y={166} tilt={16} pips={4} />
+      </g>
     </Sketch>
   )
 }

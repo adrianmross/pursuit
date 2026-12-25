@@ -20,7 +20,6 @@ import {
   Plus,
   RefreshCw,
   RotateCcw,
-  SearchX,
   SlidersHorizontal,
   SquareCheckBig,
   Trash2,
@@ -66,6 +65,7 @@ import { Badge } from "@adrianmross/appkit-ui/ui/badge"
 import { Button } from "@adrianmross/appkit-ui/ui/button"
 import { ButtonGroup } from "@adrianmross/appkit-ui/ui/button-group"
 import { Checkbox } from "@adrianmross/appkit-ui/ui/checkbox"
+import { FirstMove, NoMatch, PutAway } from "@/components/Doodles"
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@adrianmross/appkit-ui/ui/empty"
 import {
   DropdownMenu,
@@ -385,6 +385,26 @@ function ScrollJumpButton() {
     >
       {atTop ? <ArrowDown className="size-4" /> : <ArrowUp className="size-4" />}
     </Button>
+  )
+}
+
+// Why the table has no rows, each with its drawing.
+const NO_ROWS = {
+  first: { art: <FirstMove />, title: "Your first move", description: "Add a role you're after, or save one from the browser extension." },
+  match: { art: <NoMatch />, title: "No applications match.", description: "Try a different search, or loosen the filters." },
+  archive: { art: <PutAway />, title: "Nothing put away", description: "Applications you archive are kept here." },
+}
+
+function NoRows({ kind }: { kind: keyof typeof NO_ROWS }) {
+  const { art, title, description } = NO_ROWS[kind]
+  return (
+    <Empty className="py-8">
+      <EmptyHeader>
+        <EmptyMedia>{art}</EmptyMedia>
+        <EmptyTitle>{title}</EmptyTitle>
+        <EmptyDescription>{description}</EmptyDescription>
+      </EmptyHeader>
+    </Empty>
   )
 }
 
@@ -1045,7 +1065,8 @@ export function PipelineView({ initial }: { initial: PipelineInitial | null }) {
         {/* Fixed column widths: a longer status, a tag, or the approve/reject icons never shift the other columns. */}
         {/* On a phone only Company (with the role under it) and Status show; the rest is on the application's page. */}
         <Table className="table-fixed sm:min-w-[56rem] border-separate border-spacing-0">
-          <TableHeader>
+          {/* On a phone the empty row spans columns that are hidden there, which squeezes the headings together. */}
+          <TableHeader className={visibleRows.length ? undefined : "max-sm:hidden"}>
             <TableRow className="[&>th]:border-b">
               {/* Always there, zero wide until Select: it widens and the row scoots right, never past the table's width. */}
               <TableHead style={{ width: selecting ? "2.5rem" : 0 }} className={cn("overflow-hidden transition-[width,padding] duration-200 ease-out", !selecting && "px-0")}>
@@ -1117,18 +1138,10 @@ export function PipelineView({ initial }: { initial: PipelineInitial | null }) {
                 </TableCell>
               </TableRow>
             )}
-            {visibleRows.length === 0 && !loading && (
+            {visibleRows.length === 0 && !loading && !error && (
               <TableRow className="hover:bg-transparent">
                 <TableCell colSpan={columnCount} className="whitespace-normal">
-                  <Empty className="py-8">
-                    <EmptyHeader>
-                      <EmptyMedia variant="icon">
-                        <SearchX />
-                      </EmptyMedia>
-                      <EmptyTitle>No applications match.</EmptyTitle>
-                      <EmptyDescription>Try a different search, or loosen the filters.</EmptyDescription>
-                    </EmptyHeader>
-                  </Empty>
+                  <NoRows kind={q || status || category || exclude.length ? "match" : archivedView ? "archive" : "first"} />
                 </TableCell>
               </TableRow>
             )}
