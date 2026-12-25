@@ -8,6 +8,7 @@ import { HomeCta } from "@/components/HomeCta"
 import { HomeCtaClient } from "@/components/HomeCtaClient"
 import { ImportCard } from "@/components/ImportCard"
 import { StartCalendar } from "@/components/StartCalendar"
+import { StartSky } from "@/components/StartSky"
 import { IMPORTERS } from "@/lib/importers"
 
 export default async function Home() {
@@ -22,6 +23,7 @@ export default async function Home() {
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-8 py-8">
       <div className="flex flex-col items-center gap-3 text-center">
+        <StartSky />
         <h1 className="font-display text-xl font-semibold">For your higher pursuits.</h1>
         <p className="max-w-md text-muted-foreground">Land the role.</p>
         {cta}

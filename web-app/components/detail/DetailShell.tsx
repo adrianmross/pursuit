@@ -14,6 +14,8 @@ import { ListingCard } from "@/components/detail/ListingCard"
 import { RejectChoice, RelatedCard } from "@/components/detail/RelatedCard"
 import { OutlineCard } from "@/components/detail/OutlineCard"
 import { EventsHistoryCard } from "@/components/detail/EventsHistoryCard"
+import { RobotAtWork } from "@/components/Doodles"
+import { momentOf, playMoment } from "@/components/Moments"
 import { ArtifactsCard } from "@/components/detail/ArtifactsCard"
 import { SectionError } from "@adrianmross/appkit-ui"
 import { AttributesSkeleton, ArtifactsSkeleton, EventsSkeleton, HeaderSkeleton } from "@adrianmross/appkit-ui"
@@ -98,7 +100,9 @@ export function DetailShell({ id, initial, children }: { id: string; initial: De
   const events = useSection<Page<Event>>(`/v1/applications/${encodeURIComponent(id)}/events?limit=100`, exportMode)
   const artifacts = useSection<Page<Artifact>>(`/v1/applications/${encodeURIComponent(id)}/artifacts`, exportMode)
 
+  // Every newer copy lands here, so this is where a change shows its drawing. The first load doesn't pass through.
   function accept(app: Application) {
+    if (latest.current) playMoment(momentOf(latest.current, app))
     latest.current = app
     setApplication(app)
   }
@@ -247,6 +251,14 @@ export function DetailShell({ id, initial, children }: { id: string; initial: De
             onDelete={onDelete}
             onRoundsChange={onRoundsChange}
           />
+          {shown(application) === "preparing" && (
+            <div className="flex items-center gap-4">
+              <div className="w-32 shrink-0">
+                <RobotAtWork />
+              </div>
+              <p className="text-sm text-muted-foreground">Being prepared. Nothing is sent until you approve it.</p>
+            </div>
+          )}
           {showListing && (
             <ListingCard
               application={application}

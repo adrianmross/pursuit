@@ -65,6 +65,8 @@ import { Badge } from "@adrianmross/appkit-ui/ui/badge"
 import { Button } from "@adrianmross/appkit-ui/ui/button"
 import { ButtonGroup } from "@adrianmross/appkit-ui/ui/button-group"
 import { Checkbox } from "@adrianmross/appkit-ui/ui/checkbox"
+import { momentOf, playMoment } from "@/components/Moments"
+import { RollingDice } from "@/components/RollingDice"
 import { FirstMove, NoMatch, PutAway } from "@/components/Doodles"
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@adrianmross/appkit-ui/ui/empty"
 import {
@@ -507,6 +509,7 @@ function RowActions({
         method: "POST",
         body: { ids: [row.id], note: "" },
       })
+      if (kind === "approve") playMoment({ kind: "approved" })
       onChanged()
     } finally {
       setBusy(false)
@@ -801,6 +804,7 @@ export function PipelineView({ initial }: { initial: PipelineInitial | null }) {
         method: "PATCH",
         body: { version: row.version, status: next },
       })
+      playMoment(momentOf(row, { ...row, ...updated }))
       setRows((prev) => prev.map((r) => (r.id === row.id ? { ...r, ...updated } : r)))
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Failed to change the status")
@@ -809,6 +813,7 @@ export function PipelineView({ initial }: { initial: PipelineInitial | null }) {
   // After the chooser changes a row's rounds: refetch it for the new mark.
   async function refreshRow(row: Application) {
     const updated = await api<Application>(`/v1/applications/${encodeURIComponent(row.id)}`)
+    playMoment(momentOf(row, { ...row, ...updated }))
     setRows((prev) => prev.map((r) => (r.id === row.id ? { ...r, ...updated } : r)))
   }
   // [ and ] walk the pipeline stages for the highlighted row.
@@ -854,6 +859,7 @@ export function PipelineView({ initial }: { initial: PipelineInitial | null }) {
         method: "POST",
         body: { ids: [...selected], note: "" },
       })
+      if (kind === "approve") playMoment({ kind: "approved" })
       setSelected(new Set())
       await load()
     } finally {
@@ -864,13 +870,15 @@ export function PipelineView({ initial }: { initial: PipelineInitial | null }) {
   async function bulkStatus(next: string) {
     setBulkBusy(true)
     try {
-      await Promise.all(
+      const moments = await Promise.all(
         selectedRows
           .filter((row) => shown(row) !== next)
-          .map((row) =>
-            api(`/v1/applications/${encodeURIComponent(row.id)}`, { method: "PATCH", body: { version: row.version, status: next } }),
-          ),
+          .map(async (row) => {
+            const updated = await api<Application>(`/v1/applications/${encodeURIComponent(row.id)}`, { method: "PATCH", body: { version: row.version, status: next } })
+            return momentOf(row, { ...row, ...updated })
+          }),
       )
+      playMoment(moments.find((m) => m) ?? null)
       await load()
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Failed to change the status")
@@ -887,6 +895,7 @@ export function PipelineView({ initial }: { initial: PipelineInitial | null }) {
           api(`/v1/applications/${encodeURIComponent(row.id)}/archive`, { method: "POST", body: { version: row.version } }),
         ),
       )
+      playMoment({ kind: "archived" })
       setSelected(new Set())
       await load()
     } finally {
@@ -1061,7 +1070,10 @@ export function PipelineView({ initial }: { initial: PipelineInitial | null }) {
       {funnel && !archivedView && <StageFunnel status={status} refresh={rows} onPick={(s) => patch({ status: s, category: "" })} />}
 
 
-      <div className="rounded-md border" data-tour="table">
+      <div className="relative rounded-md border" data-tour="table">
+        <div className="absolute inset-x-0 top-10 max-sm:top-0">
+          <RollingDice show={visibleRows.length === 0 && loading} />
+        </div>
         {/* Fixed column widths: a longer status, a tag, or the approve/reject icons never shift the other columns. */}
         {/* On a phone only Company (with the role under it) and Status show; the rest is on the application's page. */}
         <Table className="table-fixed sm:min-w-[56rem] border-separate border-spacing-0">
@@ -1133,9 +1145,7 @@ export function PipelineView({ initial }: { initial: PipelineInitial | null }) {
           <TableBody>
             {visibleRows.length === 0 && loading && (
               <TableRow className="hover:bg-transparent">
-                <TableCell colSpan={columnCount}>
-                  <Spinner className="mx-auto my-6 text-muted-foreground" />
-                </TableCell>
+                <TableCell colSpan={columnCount} className="h-32" />
               </TableRow>
             )}
             {visibleRows.length === 0 && !loading && !error && (
@@ -1314,6 +1324,7 @@ export function PipelineView({ initial }: { initial: PipelineInitial | null }) {
             method: "POST",
             body: { version: archiveTarget.version },
           })
+          playMoment({ kind: "archived" })
           setArchiveTarget(null)
           await load()
         }}
