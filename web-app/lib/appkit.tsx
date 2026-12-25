@@ -4,6 +4,7 @@
 // anything renders.
 import { configure, registerBindings, registerPrefs } from "@adrianmross/appkit-ui"
 import { SiteFooter } from "@/components/SiteFooter"
+import { NoPeeking } from "@/components/Doodles"
 import { SnakeEyes } from "@/components/Sketch"
 import { BRAND } from "@/lib/brand"
 
@@ -13,6 +14,7 @@ configure({
   footer: <SiteFooter />,
   // size-auto opts out of the Alert's size-4 icon rule so the art keeps its width.
   failArt: <SnakeEyes className="size-auto w-11 shrink-0" />,
+  signInArt: <NoPeeking />,
   tokensNote: (
     <>
       The browser extension uses one too. This form makes read and write tokens. An approve token can only be created

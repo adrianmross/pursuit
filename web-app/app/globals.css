@@ -44,6 +44,7 @@
 @keyframes art-hop { 50% { transform: translateY(-20px); } }
 @keyframes art-sunset { 70% { opacity: 1; } to { transform: translate(-30px, 70px); opacity: 0; } }
 @keyframes art-ascend { from { transform: translate(30px, 70px); opacity: 0; } }
+@keyframes art-peek { from { transform: translateY(46px); } 70% { transform: translateY(-3px); } }
 /* The loading dice, which loop: each ends where it starts, at rest, so there is no jump. */
 @keyframes art-throw { 18% { transform: translateX(-34px); } 66%, 100% { transform: none; } }
 @keyframes art-toss {

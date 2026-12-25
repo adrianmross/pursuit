@@ -369,3 +369,23 @@ export function RobotAtWork({ done }: { done?: boolean }) {
     </Sketch>
   )
 }
+
+// On the sign-in card: the pawn peeks over the top, and covers its eyes while a password is typed.
+export function NoPeeking() {
+  return (
+    <Sketch viewBox="72 34 96 48" roughness={2} className="w-28">
+      <Move name="art-peek" t={0.6} wait={0.1}>
+        <g {...ART_STROKE} strokeWidth={3}>
+          <path d="M111 74 C110 92 100 102 96 122 H144 C140 102 130 92 129 74 Z" className="fill-background" />
+          <circle cx="120" cy="58" r="19" className="fill-background" />
+          <path d="M113 58 h.01 M127 58 h.01" strokeWidth="5.5" />
+          <g className="translate-y-[26px] opacity-0 transition duration-300 ease-out group-has-[[type=password]:focus]/signin:translate-y-0 group-has-[[type=password]:focus]/signin:opacity-100 motion-reduce:transition-none">
+            <path d="M98 88 L111 62 M142 88 L129 62" />
+            <ellipse cx="111.5" cy="58" rx="8" ry="9" fill="var(--brand-forest)" />
+            <ellipse cx="128.5" cy="58" rx="8" ry="9" fill="var(--brand-forest)" />
+          </g>
+        </g>
+      </Move>
+    </Sketch>
+  )
+}
