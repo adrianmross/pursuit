@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.12.0](https://github.com/adrianmross/pursuit/compare/v0.11.0...v0.12.0) (2026-12-26)
+
+
+### Features
+
+* **pursuit:** Name the JSON Schema of application and event responses in a $schema field and reword the application routes' validation refusals, now that they are typed operations ([#180](https://github.com/adrianmross/pursuit/issues/180)) ([0283be0](https://github.com/adrianmross/pursuit/commit/0283be0d6ce361a829130ec44f72f12d39eeff61))
+* **pursuit:** Name the JSON Schema of capture, prepare, queue and approval responses in a $schema field and reword those routes' validation refusals, now that they are typed operations ([#181](https://github.com/adrianmross/pursuit/issues/181)) ([13a26a4](https://github.com/adrianmross/pursuit/commit/13a26a4a95835a3aeca9d555ff45e710d07951cc))
+* **pursuit:** Name the JSON Schema of company and role responses in a $schema field and reword those routes' validation refusals, now that they are typed operations ([#177](https://github.com/adrianmross/pursuit/issues/177)) ([f290b52](https://github.com/adrianmross/pursuit/commit/f290b52392d8d0ec92ba8c3e8664a3bb3473fa05))
+* **pursuit:** Name the JSON Schema of custom field, webhook and standing answer responses in a $schema field and reword those routes' validation refusals, now that they are typed operations ([#176](https://github.com/adrianmross/pursuit/issues/176)) ([d416259](https://github.com/adrianmross/pursuit/commit/d4162594be5bb63b763f3d4ec671c1f9bb366a75))
+* **pursuit:** Name the JSON Schema of feature, plan, profile, posting and document responses in a $schema field and reword those routes' validation refusals, now that they are typed operations ([#179](https://github.com/adrianmross/pursuit/issues/179)) ([d3afbec](https://github.com/adrianmross/pursuit/commit/d3afbecbb40d0f11a02cb79587e99177ce251cfc))
+* **pursuit:** Name the JSON Schema of round, task and notes file responses in a $schema field and reword those routes' validation refusals, now that they are typed operations ([#178](https://github.com/adrianmross/pursuit/issues/178)) ([b3c42ae](https://github.com/adrianmross/pursuit/commit/b3c42ae29ec771606e3d0014e8e7988eb94973fa))
+* **pursuit:** Write notes in an editor that shows formatting as you type and saves by itself, and list an application's notes beside the open one ([#190](https://github.com/adrianmross/pursuit/issues/190)) ([0f0b8a1](https://github.com/adrianmross/pursuit/commit/0f0b8a1b83bdfbe86f32a94dd815f12dba0b7000))
+
+
+### Bug Fixes
+
+* **pursuit:** Fill the demo with current dates, rounds, tasks and answers, open the tour on an application with rounds, show each status on phones without scrolling, and leave Experimental and Plan out of Settings while everything in them is coming soon ([#186](https://github.com/adrianmross/pursuit/issues/186)) ([9c13d3d](https://github.com/adrianmross/pursuit/commit/9c13d3d6b46c997006e4e5e8fba64a71fb1e24ae))
+* **pursuit:** Import CSV, JSON and Markdown files from the dashboard, show on the application page when your approval is next, and count and add only the rounds you made ([#185](https://github.com/adrianmross/pursuit/issues/185)) ([454b38f](https://github.com/adrianmross/pursuit/commit/454b38ffdeed4ed25b951433c6c6ec558a302d9f))
+* **pursuit:** List only the versions in the changelog page's table of contents, not each release's Features and Bug Fixes ([#174](https://github.com/adrianmross/pursuit/issues/174)) ([e23d75d](https://github.com/adrianmross/pursuit/commit/e23d75d7873e3489df439cb7b0f733c4ec7a4f7e))
+* **pursuit:** Refilm the 0.8 announcement clip sharper, show the 0.8 card as it looked then, and correct the 0.8 page's note on self-hosted premium features ([#183](https://github.com/adrianmross/pursuit/issues/183)) ([d880870](https://github.com/adrianmross/pursuit/commit/d880870a0107da57658b0d3d69079f4317f4d269))
+* **pursuit:** Show a preview card when a link to the site is shared, add a hosted quick start to the docs, let hosted deployments allow the browser extension with PURSUIT_CORS_ORIGINS, and stop the start page feed and docs header from overflowing on phones ([#184](https://github.com/adrianmross/pursuit/issues/184)) ([ed66252](https://github.com/adrianmross/pursuit/commit/ed66252bb2472cf360be24c5d622f9ade07a8e2a))
+* **pursuit:** Start each docs clip when it scrolls into view and pause it when it leaves, unless the viewer paused it ([#173](https://github.com/adrianmross/pursuit/issues/173)) ([5b6f20d](https://github.com/adrianmross/pursuit/commit/5b6f20dd574da48edab59c667441e00d66de81f2))
+
 ## [0.11.0](https://github.com/adrianmross/pursuit/compare/v0.10.1...v0.11.0) (2026-11-25)
 
 
