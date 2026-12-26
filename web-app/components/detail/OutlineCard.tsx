@@ -14,7 +14,8 @@ import { Unanswered } from "@/components/PreparedAnswers"
 import { InlineText } from "@adrianmross/appkit-ui"
 import { SectionCard } from "@adrianmross/appkit-ui"
 import { Markdown } from "@adrianmross/appkit-ui"
-import { compose, NotesEditor, type NoteSection } from "@adrianmross/appkit-ui"
+import { ApiError, compose, type NoteSection } from "@adrianmross/appkit-ui"
+import { NoteEditor } from "@/components/detail/notes/NoteEditor"
 import { RoundCounter } from "@/components/detail/notes/RoundCounter"
 import { SegmentedTabs } from "@adrianmross/appkit-ui"
 import { Button } from "@adrianmross/appkit-ui/ui/button"
@@ -177,6 +178,8 @@ const TEMPLATES = [
   { name: "Questions", body: "### A question?\nIts answer.\n" },
 ]
 
+const menuRow = "flex min-h-8 items-center rounded-md px-2 text-left text-sm outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+
 const stagger = (i = 0) => ({ className: "animate-in fade-in slide-in-from-bottom-1 fill-mode-both duration-300", style: { animationDelay: `${Math.min(i, 12) * 60}ms` } })
 
 // A row that lights up on hover, like the questions list: a title and a line under it.
@@ -320,54 +323,22 @@ function AddQuestionRow({ places, onAdd }: { places: { id: string; name: string 
 }
 
 
-// A note read as formatted text; double-click edits its markdown right
-// there, like a question. Click out or ⌘↵ saves, Esc cancels.
-function NoteBody({ md, writable, label: name, placeholder, onSave, reveal, autoEdit = false }: { md: string; writable: boolean; label: string; placeholder: string; onSave: (next: string) => Promise<unknown>; reveal: boolean; autoEdit?: boolean }) {
-  const [editing, setEditing] = useState(autoEdit && writable)
-  const [draft, setDraft] = useState(md)
-  const cancelled = useRef(false)
-  const start = () => {
-    if (!writable) return
-    setDraft(md)
-    cancelled.current = false
-    setEditing(true)
-  }
-  const save = () => {
-    if (cancelled.current) return
-    setEditing(false)
-    if (draft.trim() !== md.trim()) void onSave(draft.trim())
-  }
-  if (editing)
-    return (
-      <div className="-mx-2 flex flex-col gap-1 rounded-md bg-muted px-2 py-1.5">
-        <textarea
-          autoFocus
-          aria-label={name}
-          placeholder={placeholder}
-          className="field-sizing-content min-h-6 resize-none bg-transparent text-sm leading-relaxed outline-none placeholder:text-muted-foreground/60"
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          onBlur={save}
-          onKeyDown={(e) => {
-            if (e.key === "Escape") {
-              cancelled.current = true
-              setEditing(false)
-            }
-            if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) save()
-          }}
-        />
-        <span className="text-[11px] text-muted-foreground/70">Markdown · a heading that ends in ? is a question · ⌘↵ or click out saves · Esc cancels</span>
-      </div>
-    )
-  return (
-    <div className={cn("-mx-2 min-h-6 rounded-md px-2 py-1", writable && "cursor-text hover:bg-muted/60")} onDoubleClick={start} title={writable ? "Double-click to edit" : undefined}>
-      {md.trim() ? <Markdown md={md} active={reveal} /> : <p className="text-sm text-muted-foreground italic">{writable ? "Double-click to write" : "Nothing written yet."}</p>}
-    </div>
-  )
+const ROUND_HINT = "Prep, questions and what happened. A heading that ends in ? is kept as a question."
+const ABOUT_HINT = "Anything worth remembering. A heading that ends in ? is kept as a question."
+
+// A note's first line of text, without its markdown, for the list.
+function firstLine(md: string) {
+  const strip = (l: string) =>
+    l
+      .replace(/^\s*(#{1,6}\s+|>\s*|[-*+]\s+(\[[ xX]\]\s+)?|\d+[.)]\s+|```.*)/, "")
+      .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+      .replace(/\*\*|`/g, "")
+      .trim()
+  return md.split("\n").map(strip).find(Boolean) ?? ""
 }
 
 // A round with no notes offers to start them (Show in notes); once it has
-// some, whether they go into overall.md (Show in overall). The same control
+// some, whether they go into All notes. The same control
 // in All, the round's details and the Notes tab.
 function NotesToggle({ r, writable, onStart, onPatch }: { r: Interview; writable: boolean; onStart: () => void; onPatch: (body: Record<string, unknown>) => Promise<unknown> }) {
   if (!r.notes?.trim())
@@ -379,7 +350,7 @@ function NotesToggle({ r, writable, onStart, onPatch }: { r: Interview; writable
   return (
     <label className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
       <Checkbox checked={r.in_notes !== false} disabled={!writable} onCheckedChange={(v) => void onPatch({ in_notes: v === true })} />
-      Show in overall
+      Show in All notes
     </label>
   )
 }
@@ -637,7 +608,7 @@ function useFocus(id: string | undefined) {
 // show; All puts the next step, the outline and the notes together.
 // `only` shows one tab as a card of its own (Settings, Details). `tick` changes
 // whenever any of these cards changes something, so the others refetch.
-export function OutlineCard({ application, writable, onChange, onSaveNotes, onPatch, onApprove, only, tick = 0 }: { application: Application; writable: boolean; onChange: () => Promise<void>; onSaveNotes: (notes: string) => Promise<unknown>; onPatch: (patch: Record<string, unknown>) => Promise<unknown>; onApprove?: () => void; only?: Exclude<View, "all">; tick?: number }) {
+export function OutlineCard({ application, writable, onChange, onSaveNotes, onPatch, onApprove, only, tick = 0 }: { application: Application; writable: boolean; onChange: () => Promise<void>; onSaveNotes: (notes: string, was?: string) => Promise<unknown>; onPatch: (patch: Record<string, unknown>) => Promise<unknown>; onApprove?: () => void; only?: Exclude<View, "all">; tick?: number }) {
   // This application's own stage names and skipped stages. The status each
   // stands for never changes; only what it is called and whether it shows.
   const plan = application.stage_plan
@@ -679,6 +650,8 @@ export function OutlineCard({ application, writable, onChange, onSaveNotes, onPa
   // as it can without moving anything, as you scroll.
   const bodyRef = useRef<HTMLDivElement>(null)
   const innerRef = useRef<HTMLDivElement>(null)
+  // On a phone the tabs scroll sideways; the picked one stays in sight.
+  const tabsRef = useRef<HTMLDivElement>(null)
   const [hold, setHold] = useState(0)
   useEffect(() => {
     if (!hold) return
@@ -721,6 +694,18 @@ export function OutlineCard({ application, writable, onChange, onSaveNotes, onPa
     setNoteFile(f.id)
     return f
   }
+  // What the note editor saves through. A save that lost to a newer copy
+  // fetches that copy, and the editor asks which one to keep.
+  const saveText = async (path: string, body: Record<string, unknown>, refresh: () => Promise<unknown>) => {
+    try {
+      const saved = await api<{ version: number }>(path, { method: "PATCH", body })
+      void refresh().catch(() => {})
+      return saved.version
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 409) await refresh()
+      throw err
+    }
+  }
   const saveFile = async (f: Note, body: Record<string, string>) => {
     await api(`/v1/notes/${encodeURIComponent(f.id)}`, { method: "PATCH", body: { version: f.version, ...body } })
     await loadFiles()
@@ -754,6 +739,8 @@ export function OutlineCard({ application, writable, onChange, onSaveNotes, onPa
   useEffect(() => {
     if (!noteOpen) return
     const onKey = (e: KeyboardEvent) => {
+      // Wide enough for the list and the note together, there is nowhere to go back to.
+      if (window.matchMedia("(min-width: 48rem)").matches) return
       if (e.key !== "Escape" || e.defaultPrevented || document.querySelector('[role="dialog"], [role="menu"], [role="listbox"]')) return
       if (e.target instanceof HTMLElement && e.target.closest("input, textarea")) return
       // Vim keys use Esc to leave insert mode, so inside the editor it stays theirs.
@@ -902,6 +889,11 @@ export function OutlineCard({ application, writable, onChange, onSaveNotes, onPa
 
   const patch = (r: Interview, body: Record<string, unknown>) =>
     rounds.run(() => api(`/v1/rounds/${encodeURIComponent(r.id)}`, { method: "PATCH", body: { version: r.version, ...body } }))
+  const saveRoundText = (r: Interview) => (notes: string, version: number) => saveText(`/v1/rounds/${encodeURIComponent(r.id)}`, { version, notes }, async () => (await onChange(), await rounds.fetchRounds()))
+  const saveAboutText = async (notes: string, _version: number, was: string) => void (await onSaveNotes(notes, was))
+  const roundNote = (r: Interview, n: number, extra?: Partial<ComponentProps<typeof NoteEditor>>) => <NoteEditor key={r.id} id={r.id} md={r.notes || ""} version={r.version} writable={writable} label={`${roundName(r, n)} notes`} reveal={justOpened === r.id} placeholder={ROUND_HINT} onSave={saveRoundText(r)} {...extra} />
+  const aboutNote = (extra?: Partial<ComponentProps<typeof NoteEditor>>) => <NoteEditor key={appId} id={appId} md={application.notes || ""} version={application.version ?? 0} writable={writable} label="Application notes" reveal={justOpened === "about"} placeholder={ABOUT_HINT} onSave={saveAboutText} {...extra} />
+  const fileNote = (f: Note, extra?: Partial<ComponentProps<typeof NoteEditor>>) => <NoteEditor key={f.id} id={f.id} md={f.body} version={f.version} writable={writable} label={`${f.name} notes`} placeholder={ABOUT_HINT} onSave={(body, version) => saveText(`/v1/notes/${encodeURIComponent(f.id)}`, { version, body }, loadFiles)} {...extra} />
   const remove = (r: Interview) => rounds.run(() => api(`/v1/rounds/${encodeURIComponent(r.id)}?version=${r.version}`, { method: "DELETE" }))
   const isOpen = (id: string, fallback = false) => open[id] ?? fallback
   const toggle = (id: string, fallback = false) => {
@@ -1334,7 +1326,7 @@ export function OutlineCard({ application, writable, onChange, onSaveNotes, onPa
         {rq.map((q, i) => (
           <QuestionRow key={q.prompt} q={q} index={rt.length + i} writable={writable} onSave={(prompt, answer) => saveQuestion(r.id, q.prompt, prompt, answer)} onDelete={() => void deleteQuestion(r.id, q.prompt)} />
         ))}
-        <NoteBody md={r.notes || ""} writable={writable} label={`${roundName(r, n)} notes`} placeholder={"## Prep\n\n### A question they asked?\nYour answer.\n\n## Notes"} onSave={(notes) => patch(r, { notes })} reveal={justOpened === r.id} />
+        {roundNote(r, n)}
       </div>
     )
   }
@@ -1559,14 +1551,14 @@ export function OutlineCard({ application, writable, onChange, onSaveNotes, onPa
         </div>
       </Fold>
       <Fold id="about" title="About this application" meta={application.notes ? "" : "empty"} open={isOpen("about")} onToggle={() => toggle("about")}>
-        <NoteBody md={application.notes || ""} writable={writable} label="Application notes" placeholder={"Anything worth remembering.\n\n### A question not tied to a round?\nIts answer."} onSave={onSaveNotes} reveal={justOpened === "about"} />
+        {aboutNote()}
       </Fold>
       {notesRounds.map(({ r, n }) => (
         <Fold
           key={r.id}
           id={r.id}
           title={roundName(r, n)}
-          meta={!r.notes?.trim() ? "" : r.in_notes === false ? "not in overall" : meta(r)}
+          meta={!r.notes?.trim() ? "" : r.in_notes === false ? "not in All notes" : meta(r)}
           open={isOpen(r.id)}
           onToggle={() => toggle(r.id)}
           dim={!r.notes?.trim() || r.in_notes === false}
@@ -1575,178 +1567,217 @@ export function OutlineCard({ application, writable, onChange, onSaveNotes, onPa
           {allTasks.some((t) => t.round_id === r.id && (prefs.showDone || !t.done_at)) && (
             <div className="flex flex-col pb-1">{allTasks.filter((t) => t.round_id === r.id && (prefs.showDone || !t.done_at)).map((t, i) => taskRow(t, i))}</div>
           )}
-          <NoteBody md={r.notes || ""} writable={writable} label={`${roundName(r, n)} notes`} placeholder={"## Prep\n\n### A question they asked?\nYour answer.\n\n## Notes"} onSave={(notes) => patch(r, { notes })} reveal={justOpened === r.id} autoEdit={started === r.id} />
+          {roundNote(r, n, { autoFocus: started === r.id })}
         </Fold>
       ))}
     </article>
   )
 
-  // Notes: separate files you pick from a list. overall.md is all of them as
-  // one file, shown only when picked.
-  const slug = (name: string) => `${name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "untitled"}.md`
-  const roundSection = ({ r, n }: { r: Interview; n: number }) => ({
-    id: r.id,
-    title: roundName(r, n),
-    md: r.notes || "",
-    onSave: (notes: string) => patch(r, { notes }),
-    onRename: (kind: string) => patch(r, { kind }),
-    onDelete: () => remove(r),
-  })
-  const fileSection = (f: Note) => ({
-    id: f.id,
-    title: f.name,
-    md: f.body,
-    onSave: (body: string) => saveFile(f, { body }),
-    onRename: (name: string) => saveFile(f, { name }),
-    onDelete: () => deleteFile(f),
-  })
-  const aboutSection = { id: "about", title: "About this application", md: application.notes || "", onSave: onSaveNotes }
-  // about.md and a round's file show once they have notes, or while open;
-  // until then New file offers them.
+  // Notes: a list, and the picked note beside it. All notes is every one of
+  // them in a row, each still edited in place.
+  // A round and the application's own notes are listed once they have text,
+  // or while open; until then New offers them.
   const written = (id: string, md?: string) => !!md?.trim() || noteFile === id
   const aboutWritten = written("about", application.notes)
   const writtenRounds = notesRounds.filter(({ r }) => written(r.id, r.notes))
   const unwritten = ordered.filter(({ r }) => !r.notes?.trim() && noteFile !== r.id)
-  const fileList: { id: string; name: string; md: string; hint?: string; dim?: boolean; file?: Note; round?: Interview }[] = [
-    { id: "overall", name: "overall.md", md: "", hint: "everything" },
-    ...(aboutWritten ? [{ id: "about", name: "about.md", md: application.notes || "" }] : []),
-    ...noteFiles.map((f) => ({ id: f.id, name: slug(f.name), md: f.body, file: f })),
-    ...writtenRounds.map(({ r, n }) => ({ id: r.id, name: slug(roundName(r, n)), md: r.notes || "", dim: r.in_notes === false, round: r })),
+  type Listed = { id: string; name: string; md: string; dim?: boolean; file?: Note; round?: Interview; n?: number }
+  const noteList: Listed[] = [
+    ...(aboutWritten ? [{ id: "about", name: "About this application", md: application.notes || "" }] : []),
+    ...noteFiles.map((f) => ({ id: f.id, name: f.name, md: f.body, file: f })),
+    ...writtenRounds.map(({ r, n }) => ({ id: r.id, name: roundName(r, n), md: r.notes || "", dim: r.in_notes === false, round: r, n })),
   ]
+  const everything = noteList.filter((f) => !f.dim)
+  const fileList: Listed[] = noteList.length > 1 ? [{ id: "overall", name: "All notes", md: "" }, ...noteList] : noteList
+  useEffect(() => {
+    const tab = tabsRef.current?.querySelector<HTMLElement>('[aria-selected="true"]')
+    if (tab?.parentElement) tab.parentElement.scrollLeft = tab.offsetLeft - (tab.parentElement.clientWidth - tab.offsetWidth) / 2
+    // The counts arrive after the tabs and widen them.
+  }, [view, ordered.length, waiting, questionCount])
   const newFile = (body: string) => {
     const taken = new Set(noteFiles.map((n) => n.name.toLowerCase()))
     let name = "Untitled"
     for (let i = 2; taken.has(name.toLowerCase()); i++) name = `Untitled ${i}`
     void createFile(name, body).then((n) => setFresh(n.id))
   }
-  // A new # heading in overall.md named like a round with no notes yet is
-  // that round's notes, not a new file.
-  const createPart = (name: string, body: string) => {
-    const hit = unwritten.find(({ r, n }) => roundName(r, n).toLowerCase() === name.trim().toLowerCase())
-    if (hit) return patch(hit.r, { notes: body })
-    if (!application.notes?.trim() && name.trim().toLowerCase() === aboutSection.title.toLowerCase()) return onSaveNotes(body)
-    return createFile(name, body)
-  }
-  // X on a tile: a file goes, a round or about.md keeps its place with no
-  // notes, and overall.md does all of that.
-  const clearFile = async (f: (typeof fileList)[number]): Promise<unknown> => {
+  // Deleting: a note goes; a round or the application only loses its notes.
+  const clearFile = async (f: Listed): Promise<unknown> => {
     if (noteFile === f.id) setNoteFile(null)
     if (f.file) return deleteFile(f.file)
-    if (f.round) return f.md.trim() && patch(f.round, { notes: "" })
-    if (f.id === "about") return f.md.trim() && onSaveNotes("")
-    return Promise.all(fileList.filter((g) => g.id !== "overall" && (g.file || g.md.trim())).map(clearFile))
+    if (f.round) return patch(f.round, { notes: "" })
+    return onSaveNotes("")
   }
-  // A deleted file falls back to the grid.
-  const picked = fileList.find((f) => f.id === noteFile)
+  // Beside the list there is always a note open; on a phone the list comes first.
+  const picked = fileList.find((f) => f.id === noteFile) ?? noteList[0]
   const toggleNotePick = (id: string) =>
     setNotesPicked((s) => {
       const next = new Set(s)
       if (!next.delete(id)) next.add(id)
       return next
     })
-  const newTile = (props: ComponentProps<"button">) => (
-    <button type="button" {...props} style={stagger(fileList.length).style} className={cn(tile, "text-muted-foreground hover:text-foreground", stagger(fileList.length).className)}>
-      <span className="flex size-10 items-center justify-center rounded-md border border-dashed">
-        <Plus className="size-4" />
-      </span>
-      <span className="text-xs">New file</span>
-      <span className="h-3.5" />
-    </button>
+  const noteText = (f: Listed, extra?: Partial<ComponentProps<typeof NoteEditor>>) => (f.file ? fileNote(f.file, extra) : f.round ? roundNote(f.round, f.n ?? 0, extra) : aboutNote(extra))
+  const newNote = (
+    // A template, or notes for a round that has none yet.
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button size="sm" variant="outline" className="w-full">
+          <Plus /> New note
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="start" side="bottom" className="flex max-h-80 w-64 flex-col gap-0.5 overflow-y-auto p-1.5" onCloseAutoFocus={(e) => e.preventDefault()}>
+        {TEMPLATES.map((t) => (
+          <PopoverPrimitive.Close asChild key={t.name}>
+            <button type="button" onClick={() => newFile(t.body)} className={menuRow}>
+              {t.name}
+            </button>
+          </PopoverPrimitive.Close>
+        ))}
+        {(!aboutWritten || unwritten.length > 0) && <span className="px-2 pt-2 pb-1 text-xs text-muted-foreground">Notes for</span>}
+        {[...(!aboutWritten ? [{ id: "about", name: "This application" }] : []), ...unwritten.map(({ r, n }) => ({ id: r.id, name: roundName(r, n) }))].map((o) => (
+          <PopoverPrimitive.Close asChild key={o.id}>
+            <button type="button" onClick={() => setNoteFile(o.id)} className={menuRow}>
+              <span className="truncate">{o.name}</span>
+            </button>
+          </PopoverPrimitive.Close>
+        ))}
+      </PopoverContent>
+    </Popover>
   )
-  // What the open file holds: overall.md is every part, the rest one each.
-  const single = picked?.id !== "overall"
-  const openSections: NoteSection[] = !picked
-    ? []
-    : !single
-      ? [...(application.notes?.trim() ? [aboutSection] : []), ...noteFiles.map(fileSection), ...notesRounds.filter(({ r }) => r.in_notes !== false && r.notes?.trim()).map(roundSection)]
-      : picked.file
-        ? [fileSection(picked.file)]
-        : picked.round
-          ? [roundSection({ r: picked.round, n: ordered.find((o) => o.r.id === picked.round!.id)?.n ?? 0 })]
-          : [aboutSection]
-  const tile = "flex w-full flex-col items-center gap-1.5 rounded-lg px-2 pt-3 pb-2 text-center outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
   const notesView = !picked ? (
-    <div className="flex flex-col gap-2">
-      {selectingNotes && (
-        // Like the applications table: pick files, then delete them behind a confirm.
-        <div className="flex items-center gap-2 text-sm duration-150 animate-in fade-in">
-          <span className="text-muted-foreground tabular-nums">{notesPicked.size} selected</span>
-          <span className="flex-1" />
-          <Button size="sm" variant="outline" className="text-destructive hover:text-destructive" disabled={!notesPicked.size} onClick={() => setConfirmNotes(true)}>
-            <Trash2 /> Delete
+    <div className="flex flex-col items-start gap-3 py-2">
+      <p className="text-sm text-muted-foreground">No notes yet.</p>
+      {writable && <div className="w-40">{newNote}</div>}
+    </div>
+  ) : (
+    <div className="grid gap-x-6 md:grid-cols-[230px_minmax(0,1fr)]">
+      <div className={cn("flex min-w-0 flex-col gap-2", noteFile && "max-md:hidden")}>
+        {selectingNotes ? (
+          // Like the applications table: pick notes, then delete them behind a confirm.
+          <div className="flex h-8 items-center gap-2 text-sm">
+            <span className="flex-1 text-muted-foreground tabular-nums">{notesPicked.size} selected</span>
+            <Button size="sm" variant="outline" className="text-destructive hover:text-destructive" disabled={!notesPicked.size} onClick={() => setConfirmNotes(true)}>
+              <Trash2 /> Delete
+            </Button>
+          </div>
+        ) : (
+          writable && newNote
+        )}
+        <nav aria-label="Notes" className="flex flex-col gap-0.5 md:max-h-[28rem] md:overflow-y-auto">
+          {(selectingNotes ? noteList : fileList).map((f, i) => {
+            const on = selectingNotes ? notesPicked.has(f.id) : f.id === picked.id
+            const sub = f.id === "overall" ? `${everything.length} in one place` : firstLine(f.md) || "Empty"
+            return (
+              // Selecting, a click ticks the note instead of opening it.
+              <button
+                key={f.id}
+                type="button"
+                aria-pressed={selectingNotes ? on : undefined}
+                aria-current={!selectingNotes && on ? "true" : undefined}
+                onClick={() => (selectingNotes ? toggleNotePick(f.id) : setNoteFile(f.id))}
+                style={stagger(i).style}
+                className={cn("flex w-full items-start gap-2.5 rounded-md px-2 py-1.5 text-left outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset", on && (selectingNotes ? "bg-muted" : "md:bg-muted"), stagger(i).className)}
+              >
+                {selectingNotes && (
+                  // Looks like a checkbox; a real one is a button, which cannot sit in a button.
+                  <span aria-hidden className={cn("mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-[4px] border border-input", on && "border-primary bg-primary text-primary-foreground")}>
+                    {on && <Check className="size-3.5" />}
+                  </span>
+                )}
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="truncate text-sm font-medium" title={f.name}>
+                    {f.name}
+                  </span>
+                  <span className="truncate text-xs text-muted-foreground">{sub}</span>
+                </span>
+              </button>
+            )
+          })}
+        </nav>
+      </div>
+      {/* Writing in the note open by default picks it, so emptying it does not close it. */}
+      <div key={picked.id} data-note className={cn("flex min-w-0 flex-col gap-2 md:border-l md:pl-6", !noteFile && "max-md:hidden", selectingNotes && "pointer-events-none opacity-50")} inert={selectingNotes} onFocusCapture={() => !noteFile && setNoteFile(picked.id)}>
+        <div className="flex min-h-8 items-center gap-1">
+          <Button size="icon-sm" variant="ghost" className="-ml-2 md:hidden" aria-label="Back to notes" onClick={() => setNoteFile(null)}>
+            <ChevronLeft />
+          </Button>
+          {picked.file && writable ? (
+            // Named here; Enter goes on to the text, clicking out renames it.
+            <input
+              key={picked.file.id + picked.file.name}
+              aria-label="Note name"
+              autoFocus={fresh === picked.file.id}
+              onFocus={(e) => {
+                if (fresh !== picked.file!.id) return
+                e.currentTarget.select()
+                setFresh(null)
+              }}
+              defaultValue={picked.file.name}
+              className="-ml-1 min-w-0 flex-1 truncate rounded-sm bg-transparent px-1 text-base font-semibold outline-none hover:bg-muted focus:bg-muted"
+              onKeyDown={(e) => {
+                if (e.key === "Escape") e.currentTarget.value = picked.file!.name
+                if (e.key === "Escape") e.currentTarget.blur()
+                if (e.key === "Enter") e.currentTarget.closest("[data-note]")?.querySelector<HTMLElement>(".cm-content")?.focus()
+              }}
+              onBlur={(e) => {
+                const name = e.currentTarget.value.trim()
+                if (name && name !== picked.file!.name) void saveFile(picked.file!, { name })
+                else e.currentTarget.value = picked.file!.name
+              }}
+            />
+          ) : (
+            <h3 className="min-w-0 flex-1 truncate text-base font-semibold" title={picked.name}>
+              {picked.name}
+            </h3>
+          )}
+          {picked.id === "overall" && (
+            <Button size="icon-sm" variant="ghost" aria-label="See as Markdown" title="See as Markdown" onClick={() => setCompiled(true)}>
+              <FileText />
+            </Button>
+          )}
+          <Button
+            size="icon-sm"
+            variant="ghost"
+            aria-label={copied === picked.id ? "Copied" : "Copy"}
+            title="Copy"
+            onClick={() => {
+              const parts: NoteSection[] = everything.map((f) => ({ id: f.id, title: f.name, md: f.md, onSave: async () => {} }))
+              void navigator.clipboard.writeText(picked.id === "overall" ? compose(parts) : picked.md.trim())
+              setCopied(picked.id)
+              setTimeout(() => setCopied(null), 1500)
+            }}
+          >
+            {copied === picked.id ? <Check /> : <Copy />}
           </Button>
         </div>
-      )}
-      {/* Like Finder's icon view: a file per tile, click one to open it. */}
-      <nav aria-label="Notes files" className="grid grid-cols-[repeat(auto-fill,minmax(7rem,1fr))] gap-2">
-        {fileList.map((f, i) => (
-          <div key={f.id} style={stagger(i).style} className={cn("group relative", stagger(i).className)}>
-            {/* Selecting, a click ticks the tile instead of opening it. */}
-            <button
-              type="button"
-              aria-pressed={selectingNotes ? notesPicked.has(f.id) : undefined}
-              onClick={() => (selectingNotes ? toggleNotePick(f.id) : setNoteFile(f.id))}
-              className={cn(tile, f.dim && "opacity-50", selectingNotes && notesPicked.has(f.id) && "bg-muted ring-1 ring-foreground/15")}
-            >
-              <FileText strokeWidth={1.25} className={cn("size-10", f.id === "overall" ? "text-foreground" : "text-muted-foreground")} />
-              <span className={cn("line-clamp-2 w-full font-mono text-xs break-all", f.id === "overall" && "italic")} title={f.name}>
-                {f.name}
-              </span>
-              <span className="h-3.5 w-full truncate text-[11px] leading-none text-muted-foreground">{f.hint ?? (f.round ? meta(f.round) : f.dim ? "hidden" : "")}</span>
-            </button>
-            {selectingNotes && <Checkbox tabIndex={-1} aria-hidden checked={notesPicked.has(f.id)} className="pointer-events-none absolute top-2 left-2 duration-150 animate-in fade-in" />}
+        {picked.round && (
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-muted-foreground">
+            <span>{meta(picked.round)}</span>
+            {picked.round.notes?.trim() && <NotesToggle r={picked.round} writable={writable} onStart={() => {}} onPatch={(body) => patch(picked.round!, body)} />}
           </div>
-        ))}
-        {writable && !selectingNotes && (
-          // Like a word processor's new document: a template, or notes for a
-          // round that has none yet.
-          <Popover>
-            <PopoverTrigger asChild>{newTile({})}</PopoverTrigger>
-            <PopoverContent align="start" side="bottom" className="flex w-80 flex-col gap-3">
-              <div className="grid grid-cols-3 gap-2">
-                {TEMPLATES.map((t) => (
-                  <PopoverPrimitive.Close asChild key={t.name}>
-                    <button type="button" onClick={() => newFile(t.body)} className="flex flex-col items-center gap-1.5 rounded-md p-2 text-xs outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring">
-                      <span className="flex h-14 w-11 flex-col gap-1 overflow-hidden rounded-sm border bg-background p-1.5 text-left font-mono text-[5px] leading-tight text-muted-foreground">
-                        {t.body ? t.body.split("\n").filter(Boolean).slice(0, 5).map((l, k) => <span key={k} className="truncate">{l}</span>) : <Plus className="m-auto size-3" />}
-                      </span>
-                      {t.name}
-                    </button>
-                  </PopoverPrimitive.Close>
-                ))}
-              </div>
-              {(!aboutWritten || unwritten.length > 0) && (
-                <div className="flex flex-col">
-                  <span className="px-2 pb-1 text-[11px] text-muted-foreground">Notes for</span>
-                  {[...(!aboutWritten ? [{ id: "about", name: "about.md" }] : []), ...unwritten.map(({ r, n }) => ({ id: r.id, name: slug(roundName(r, n)) }))].map((o) => (
-                    <PopoverPrimitive.Close asChild key={o.id}>
-                      <button type="button" onClick={() => setNoteFile(o.id)} className="flex h-7 items-center gap-2 rounded-md px-2 text-left font-mono text-xs outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring">
-                        <FileText className="size-3.5 text-muted-foreground" /> {o.name}
-                      </button>
-                    </PopoverPrimitive.Close>
-                  ))}
-                </div>
-              )}
-            </PopoverContent>
-          </Popover>
         )}
-      </nav>
+        {picked.id === "overall"
+          ? everything.map((f) => (
+              <section key={f.id} aria-label={f.name}>
+                <button type="button" className="max-w-full truncate rounded-sm text-sm font-semibold outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring" onClick={() => setNoteFile(f.id)}>
+                  {f.name}
+                </button>
+                {noteText(f)}
+              </section>
+            ))
+          : noteText(picked, { tools: true, className: "min-h-56" })}
+      </div>
       <ConfirmDialog
         open={confirmNotes}
         onOpenChange={setConfirmNotes}
-        title={notesPicked.size === 1 ? `Delete ${fileList.find((f) => notesPicked.has(f.id))?.name ?? "1 note"}` : `Delete ${notesPicked.size} notes`}
-        description={
-          notesPicked.has("overall")
-            ? "overall.md is every note at once: this deletes every file and clears the notes of every round and about.md. This can't be undone."
-            : "Files are deleted. A round's or about.md's notes are cleared, and the round stays. This can't be undone."
-        }
+        title={notesPicked.size === 1 ? `Delete ${noteList.find((f) => notesPicked.has(f.id))?.name ?? "1 note"}` : `Delete ${notesPicked.size} notes`}
+        description="A round keeps its place and only loses its notes. This can't be undone."
         confirmLabel="Delete"
         danger
         busy={notesBusy}
         onConfirm={async () => {
           setNotesBusy(true)
           try {
-            await Promise.all(fileList.filter((f) => notesPicked.has(f.id)).map(clearFile))
+            await Promise.all(noteList.filter((f) => notesPicked.has(f.id)).map(clearFile))
           } finally {
             setNotesBusy(false)
             setConfirmNotes(false)
@@ -1756,81 +1787,16 @@ export function OutlineCard({ application, writable, onChange, onSaveNotes, onPa
         }}
       />
     </div>
-  ) : (
-    <div key={picked.id} className={cn("flex min-w-0 flex-col gap-2", stagger().className)}>
-      <div className="flex items-center gap-2 font-mono text-xs text-muted-foreground">
-        <Button size="xs" variant="ghost" className="-ml-2 font-sans" onClick={() => setNoteFile(null)}>
-          <ChevronLeft /> Files
-        </Button>
-        {picked.file && writable ? (
-          // A file is named here; Enter or clicking out renames it.
-          <span className="flex items-center text-foreground">
-            <input
-              key={picked.file.id + picked.file.version}
-              aria-label="File name"
-              autoFocus={fresh === picked.file.id}
-              onFocus={(e) => {
-                if (fresh !== picked.file!.id) return
-                e.currentTarget.select()
-                setFresh(null)
-              }}
-              defaultValue={picked.file.name}
-              size={Math.max(picked.file.name.length, 4)}
-              className="rounded-sm bg-transparent outline-none hover:bg-muted focus:bg-muted"
-              onKeyDown={(e) => {
-                if (e.key === "Enter") e.currentTarget.blur()
-                if (e.key === "Escape") {
-                  e.currentTarget.value = picked.file!.name
-                  e.currentTarget.blur()
-                }
-              }}
-              onBlur={(e) => {
-                const name = e.currentTarget.value.trim()
-                if (name && name !== picked.file!.name) void saveFile(picked.file!, { name })
-                else e.currentTarget.value = picked.file!.name
-              }}
-            />
-            <span className="text-muted-foreground">.md</span>
-          </span>
-        ) : (
-          <span className="text-foreground">{picked.name}</span>
-        )}
-        {picked.round && <span className="font-sans">· {meta(picked.round)}</span>}
-        <span className="flex-1" />
-        {picked.round?.notes?.trim() && (
-          <span className="font-sans">
-            <NotesToggle r={picked.round} writable={writable} onStart={() => {}} onPatch={(body) => patch(picked.round!, body)} />
-          </span>
-        )}
-        {picked.id === "overall" && (
-          <button type="button" className="flex items-center gap-1 font-sans hover:text-foreground" onClick={() => setCompiled(true)}>
-            <FileText className="size-3.5" /> Raw
-          </button>
-        )}
-        <button
-          type="button"
-          className="flex items-center gap-1 font-sans hover:text-foreground"
-          onClick={() => {
-            void navigator.clipboard.writeText(single ? openSections[0].md.trim() : compose(openSections))
-            setCopied(picked.id)
-            setTimeout(() => setCopied(null), 1500)
-          }}
-        >
-          {copied === picked.id ? <Check className="size-3.5" /> : <Copy className="size-3.5" />} {copied === picked.id ? "Copied" : "Copy all"}
-        </button>
-      </div>
-      <NotesEditor key={picked.id} single={single} writable={writable} sections={openSections} onCreate={single ? undefined : createPart} />
-    </div>
   )
 
   return (
     <SectionCard
       id={only ? `outline-${only}` : "outline"}
       title={only ? OUTLINE_TABS.find(([v]) => v === only)![1] : "Details"}
-      summary={only === "rounds" ? rounds.summary() : only === "questions" ? questionCount || undefined : only === "notes" ? undefined : waiting ? `${waiting} waiting on you` : rounds.summary()}
+      summary={only === "rounds" ? rounds.summary() : only === "questions" ? questionCount || undefined : view === "notes" ? undefined : waiting ? `${waiting} waiting on you` : rounds.summary()}
       actions={
         <>
-          {view === "notes" && !picked && writable && (
+          {view === "notes" && noteList.length > 0 && writable && (
             <Toggle
               variant="outline"
               size="sm"
@@ -1840,7 +1806,7 @@ export function OutlineCard({ application, writable, onChange, onSaveNotes, onPa
                 setSelectingNotes(on)
                 if (!on) setNotesPicked(new Set())
               }}
-              className="mr-1"
+              className={cn("mr-1", noteFile && "max-md:hidden")}
             >
               <SquareCheckBig /> Select
             </Toggle>
@@ -1850,7 +1816,7 @@ export function OutlineCard({ application, writable, onChange, onSaveNotes, onPa
       }
     >
       {!only && (
-        <div className="flex">
+        <div ref={tabsRef} className="flex max-sm:[&_[role=tab]]:px-2">
           <SegmentedTabs
             label="Show"
             value={view}
