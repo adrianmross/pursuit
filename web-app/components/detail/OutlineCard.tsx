@@ -2,11 +2,11 @@
 
 import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react"
 import { createPortal } from "react-dom"
-import { Check, ChevronLeft, ChevronRight, Copy, FilePlus, FileText, Inbox, ListPlus, Plus, SlidersHorizontal, SquareCheckBig, Trash2, X } from "lucide-react"
-import { api } from "@adrianmross/appkit-ui"
+import { Check, ChevronLeft, ChevronRight, Copy, ExternalLink, FilePlus, FileText, Inbox, ListPlus, Plus, SlidersHorizontal, SquareCheckBig, Trash2, X } from "lucide-react"
+import { api, ApiError } from "@adrianmross/appkit-ui"
 import { cn } from "@adrianmross/appkit-ui"
 import { getPref } from "@adrianmross/appkit-ui"
-import { OUTLINE_TABS, type TabPlace } from "@/lib/settings"
+import { NOTES_MOVED, OUTLINE_TABS, type TabPlace } from "@/lib/settings"
 import { usePref } from "@adrianmross/appkit-ui"
 import { label, STAGE_STOPS, type Application, type Interview, type Note, type Page, type Question, type Task } from "@/lib/types"
 import { AddRoundIcon, RoundPie, useRounds, useTasks } from "@/components/Rounds"
@@ -714,7 +714,20 @@ export function OutlineCard({ application, writable, onChange, onSaveNotes, onPa
   const [fresh, setFresh] = useState<string | null>(null)
   const [copied, setCopied] = useState<string | null>(null)
   const filesPath = `/v1/applications/${encodeURIComponent(appId)}/notes/files`
+  // What went wrong with the notes files, or where a clashing edit went.
+  const [filesNote, setFilesNote] = useState("")
   const loadFiles = () => api<Page<Note>>(filesPath).then((p) => setNoteFiles(p.data || []))
+  // Files changed elsewhere, such as in Obsidian. Not under someone typing: the
+  // editor keeps its text then, and a new version beside old text would let
+  // the next save write over the other edit.
+  const refreshFiles = () =>
+    api<Page<Note>>(filesPath)
+      .then((p) => {
+        if (document.activeElement?.closest(".cm-editor")) return
+        setNoteFiles(p.data || [])
+        setFilesNote("")
+      })
+      .catch((e: Error) => setFilesNote(e.message))
   const createFile = async (name: string, body: string) => {
     const f = await api<Note>(filesPath, { method: "POST", body: { name, body } })
     await loadFiles()
@@ -722,7 +735,18 @@ export function OutlineCard({ application, writable, onChange, onSaveNotes, onPa
     return f
   }
   const saveFile = async (f: Note, body: Record<string, string>) => {
-    await api(`/v1/notes/${encodeURIComponent(f.id)}`, { method: "PATCH", body: { version: f.version, ...body } })
+    try {
+      await api(`/v1/notes/${encodeURIComponent(f.id)}`, { method: "PATCH", body: { version: f.version, ...body } })
+      setFilesNote("")
+    } catch (e) {
+      if (!(e instanceof ApiError) || e.status !== 409 || body.body === undefined) {
+        setFilesNote((e as Error).message)
+        return
+      }
+      // Changed somewhere else since it was read: keep both.
+      const copy = await api<Note>(filesPath, { method: "POST", body: { name: `${f.name} (your edit)`, body: body.body } })
+      setFilesNote(`${f.name} was changed somewhere else, so your edit is saved as ${copy.name}.`)
+    }
     await loadFiles()
   }
   const deleteFile = async (f: Note) => {
@@ -734,12 +758,31 @@ export function OutlineCard({ application, writable, onChange, onSaveNotes, onPa
   useEffect(() => {
     rounds.fetchRounds().catch(() => {})
     tasks.fetchTasks().catch(() => {})
-    loadFiles().catch(() => {})
+    void refreshFiles()
     api<Page<Question>>(`/v1/applications/${encodeURIComponent(appId)}/questions`)
       .then((page) => setForm(page.data || []))
       .catch(() => {})
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [appId, tick])
+  // Coming back from Obsidian, or picking another home for notes in Settings.
+  const outside = noteFiles.some((n) => n.open_url) || !!filesNote
+  useEffect(() => {
+    const onFocus = () => {
+      if (!outside) return
+      const el = document.activeElement
+      // Leaving the window saved the open note, so nothing typed is lost here.
+      if (el instanceof HTMLElement && el.closest(".cm-editor")) el.blur()
+      void refreshFiles()
+    }
+    const onMoved = () => void refreshFiles()
+    window.addEventListener("focus", onFocus)
+    window.addEventListener(NOTES_MOVED, onMoved)
+    return () => {
+      window.removeEventListener("focus", onFocus)
+      window.removeEventListener(NOTES_MOVED, onMoved)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [appId, outside])
   // Where each tab shows. One moved to a card of its own, or turned off,
   // leaves the tabs here; All stays as the overview.
   const tabRounds = usePref<TabPlace>("tabRounds")
@@ -1677,6 +1720,7 @@ export function OutlineCard({ application, writable, onChange, onSaveNotes, onPa
           </Button>
         </div>
       )}
+      {filesNote && <p role="status" className="text-xs text-destructive">{filesNote}</p>}
       {/* Like Finder's icon view: a file per tile, click one to open it. */}
       <nav aria-label="Notes files" className="grid grid-cols-[repeat(auto-fill,minmax(7rem,1fr))] gap-2">
         {fileList.map((f, i) => (
@@ -1692,7 +1736,7 @@ export function OutlineCard({ application, writable, onChange, onSaveNotes, onPa
               <span className={cn("line-clamp-2 w-full font-mono text-xs break-all", f.id === "overall" && "italic")} title={f.name}>
                 {f.name}
               </span>
-              <span className="h-3.5 w-full truncate text-[11px] leading-none text-muted-foreground">{f.hint ?? (f.round ? meta(f.round) : f.dim ? "hidden" : "")}</span>
+              <span className="h-3.5 w-full truncate text-[11px] leading-none text-muted-foreground">{f.hint ?? (f.round ? meta(f.round) : f.dim ? "hidden" : f.file?.open_url ? "Obsidian" : "")}</span>
             </button>
             {selectingNotes && <Checkbox tabIndex={-1} aria-hidden checked={notesPicked.has(f.id)} className="pointer-events-none absolute top-2 left-2 duration-150 animate-in fade-in" />}
           </div>
@@ -1797,6 +1841,11 @@ export function OutlineCard({ application, writable, onChange, onSaveNotes, onPa
         )}
         {picked.round && <span className="font-sans">· {meta(picked.round)}</span>}
         <span className="flex-1" />
+        {picked.file?.open_url && (
+          <a href={picked.file.open_url} className="flex items-center gap-1 font-sans hover:text-foreground">
+            <ExternalLink className="size-3.5" /> Open in Obsidian
+          </a>
+        )}
         {picked.round?.notes?.trim() && (
           <span className="font-sans">
             <NotesToggle r={picked.round} writable={writable} onStart={() => {}} onPatch={(body) => patch(picked.round!, body)} />
@@ -1819,6 +1868,7 @@ export function OutlineCard({ application, writable, onChange, onSaveNotes, onPa
           {copied === picked.id ? <Check className="size-3.5" /> : <Copy className="size-3.5" />} {copied === picked.id ? "Copied" : "Copy all"}
         </button>
       </div>
+      {filesNote && <p role="status" className="text-xs text-destructive">{filesNote}</p>}
       <NotesEditor key={picked.id} single={single} writable={writable} sections={openSections} onCreate={single ? undefined : createPart} />
     </div>
   )

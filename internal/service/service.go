@@ -29,6 +29,8 @@ type Service struct {
 	Links      *links.Client
 	Profile    map[string]string
 	ResumeFile string
+	// VaultDir is the Obsidian vault the owner may keep notes files in, "" for none.
+	VaultDir string
 	// Hooks is invoked after an event is stored. It must not block the caller for long.
 	Hooks func(userID string, ev domain.Event)
 	// Passkeys is nil unless passkeys are configured (NewPasskeys).

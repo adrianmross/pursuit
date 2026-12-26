@@ -34,6 +34,9 @@ type Config struct {
 	CheckGapMS      int           `json:"check_gap_ms,omitempty"`
 	ProfilePath     string        `json:"profile,omitempty"`
 	ResumeFile      string        `json:"resume_file,omitempty"`
+	// ObsidianVault is the folder of an Obsidian vault on this machine that
+	// the owner may keep notes files in. Single-tenant only.
+	ObsidianVault   string        `json:"obsidian_vault,omitempty"`
 	ContactEmail    string        `json:"contact_email,omitempty"`
 	TrustProxyAuth  string        `json:"trust_proxy_auth,omitempty"`
 	// TenantMode is "single" (default: only the configured owner can log
@@ -196,6 +199,7 @@ func applyEnv(cfg *Config) {
 	set(&cfg.DataDir, "PURSUIT_DATA_DIR")
 	set(&cfg.ProfilePath, "PURSUIT_PROFILE")
 	set(&cfg.ResumeFile, "PURSUIT_RESUME_FILE")
+	set(&cfg.ObsidianVault, "PURSUIT_OBSIDIAN_VAULT")
 	set(&cfg.ContactEmail, "PURSUIT_CONTACT_EMAIL")
 	if v := strings.TrimSpace(os.Getenv("PURSUIT_TRUST_PROXY_AUTH")); v != "" {
 		cfg.TrustProxyAuth = v

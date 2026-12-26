@@ -2592,6 +2592,9 @@
           "name": {
             "type": "string"
           },
+          "open_url": {
+            "type": "string"
+          },
           "questions": {
             "items": {
               "$ref": "#/components/schemas/RoundQuestion"
@@ -2685,6 +2688,85 @@
             "type": "integer"
           }
         },
+        "type": "object"
+      },
+      "NotesProviderOption": {
+        "additionalProperties": false,
+        "properties": {
+          "available": {
+            "type": "boolean"
+          },
+          "key": {
+            "type": "string"
+          },
+          "location": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "available"
+        ],
+        "type": "object"
+      },
+      "NotesProviderPatch": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/NotesProviderPatch.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "provider": {
+            "enum": [
+              "pursuit",
+              "obsidian"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider"
+        ],
+        "type": "object"
+      },
+      "NotesProviderView": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/NotesProviderView.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/NotesProviderOption"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "provider": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider",
+          "options"
+        ],
         "type": "object"
       },
       "OAuthError": {
@@ -12642,6 +12724,177 @@
         "summary": "Update the current user",
         "tags": [
           "Account"
+        ]
+      }
+    },
+    "/v1/notes-provider": {
+      "get": {
+        "operationId": "whereYouKeepNotesFilesProviderIsPursuitOrObsidianAndOptionsSaysWhichThisServerCanUse",
+        "parameters": [
+          {
+            "description": "Keep only these fields of the object, or of each item of a page.",
+            "explode": false,
+            "in": "query",
+            "name": "fields",
+            "schema": {
+              "description": "Keep only these fields of the object, or of each item of a page.",
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotesProviderView"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "error"
+          }
+        },
+        "summary": "Where you keep notes files: provider is pursuit or obsidian, and options says which this server can use",
+        "tags": [
+          "Notes-provider"
+        ],
+        "x-codeSamples": [
+          {
+            "label": "pursuit CLI",
+            "lang": "shell",
+            "source": "pursuit notes provider"
+          }
+        ]
+      },
+      "patch": {
+        "description": "Body {provider}. Every notes file moves there, and that app then holds the only copy. Obsidian needs a vault on this server (PURSUIT_OBSIDIAN_VAULT).",
+        "operationId": "pickWhereYouKeepNotesFiles",
+        "parameters": [
+          {
+            "description": "Keep only these fields of the object, or of each item of a page.",
+            "explode": false,
+            "in": "query",
+            "name": "fields",
+            "schema": {
+              "description": "Keep only these fields of the object, or of each item of a page.",
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            }
+          },
+          {
+            "description": "Run the write and roll it back; the answer is {dry_run, hint, data}.",
+            "explode": false,
+            "in": "query",
+            "name": "dry_run",
+            "schema": {
+              "description": "Run the write and roll it back; the answer is {dry_run, hint, data}.",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "true or 1, as dry_run=true.",
+            "in": "header",
+            "name": "X-Dry-Run",
+            "schema": {
+              "description": "true or 1, as dry_run=true.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A repeat of the same request with the same key replays the first answer.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "description": "A repeat of the same request with the same key replays the first answer.",
+              "maxLength": 200,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotesProviderPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotesProviderView"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "error"
+          }
+        },
+        "summary": "Pick where you keep notes files",
+        "tags": [
+          "Notes-provider"
+        ],
+        "x-codeSamples": [
+          {
+            "label": "pursuit CLI",
+            "lang": "shell",
+            "source": "pursuit notes provider obsidian"
+          }
         ]
       }
     },

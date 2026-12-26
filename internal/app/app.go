@@ -133,6 +133,14 @@ func NewServer(ctx context.Context, store *sqlstore.Store, cfg config.Config, lo
 	}
 	svc.Profile = profile
 	svc.ResumeFile = cfg.ResumeFile
+	if cfg.ObsidianVault != "" && cfg.TenantMode == "multi" {
+		log.Warn("PURSUIT_OBSIDIAN_VAULT ignored", "reason", "a vault is one person's; it needs PURSUIT_TENANT_MODE=single")
+	} else if cfg.ObsidianVault != "" {
+		svc.VaultDir = filepath.Clean(cfg.ObsidianVault)
+		if info, err := os.Stat(svc.VaultDir); err != nil || !info.IsDir() {
+			log.Warn("the Obsidian vault isn't there", "dir", svc.VaultDir)
+		}
+	}
 	if cfg.ContactEmail != "" {
 		if svc.Profile == nil {
 			svc.Profile = map[string]string{}

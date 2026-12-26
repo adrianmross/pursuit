@@ -426,6 +426,14 @@ func (s *Server) registerNotes() {
 			return s.Svc.UpdateNote(ctx, in.ID, in.Body)
 		})
 	s.versionedDelete(spec.Operation("DELETE", "/v1/notes/{id}", "Delete a notes file; version query or If-Match", spec.Op{}), s.Svc.DeleteNote)
+	humax.Get(s.api, spec.Operation("GET", "/v1/notes-provider", "Where you keep notes files: provider is pursuit or obsidian, and options says which this server can use", spec.Op{CLI: "pursuit notes provider"}), nil,
+		func(ctx context.Context, _ *humax.Fields) (service.NotesProviderView, error) {
+			return s.Svc.NotesProvider(ctx)
+		})
+	humax.Mutate(s.api, s.Svc.DB, spec.Operation("PATCH", "/v1/notes-provider", "Pick where you keep notes files. body {provider}. Every notes file moves there, and that app then holds the only copy. obsidian needs a vault on this server (PURSUIT_OBSIDIAN_VAULT)", spec.Op{CLI: "pursuit notes provider obsidian"}), nil,
+		func(ctx context.Context, in *bodyIn[service.NotesProviderPatch]) (service.NotesProviderView, error) {
+			return s.Svc.SetNotesProvider(ctx, in.Body)
+		})
 }
 
 // A list answered whole under "data", with no page.

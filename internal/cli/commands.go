@@ -736,6 +736,16 @@ func cmdNotes() *Command {
 		{Name: "delete", Summary: "delete a notes file", Mutating: true, Args: []Arg{{Name: "id", Required: true}}, Flags: []Flag{{Name: "version", Type: "string", Help: "object version"}}, Run: func(e *exec) error {
 			return e.delete("/v1/notes/" + url.PathEscape(e.Args[0]))
 		}},
+		{Name: "provider", Summary: "show or pick where notes files live: pursuit or obsidian", Mutating: true, Usage: "pursuit notes provider [pursuit|obsidian]", Args: []Arg{{Name: "provider"}}, Run: func(e *exec) error {
+			if len(e.Args) == 0 {
+				return e.Send("GET", "/v1/notes-provider", nil, nil, "", false, true)
+			}
+			body, err := e.JSONBody(map[string]string{"provider": e.Args[0]})
+			if err != nil {
+				return err
+			}
+			return e.Send("PATCH", "/v1/notes-provider", nil, body, "application/json", true, true)
+		}},
 	}}
 }
 

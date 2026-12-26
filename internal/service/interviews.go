@@ -128,7 +128,7 @@ func (s *Service) CompiledNotes(ctx context.Context, appID string) (map[string]a
 	if n := strings.TrimSpace(app.Notes); n != "" {
 		b.WriteString("\n" + n + "\n")
 	}
-	files, err := s.DB.ListNotes(ctx, a.UserID, appID)
+	files, err := s.listNotes(ctx, a, appID)
 	if err != nil {
 		return nil, err
 	}

@@ -50,7 +50,16 @@ func (s *Service) AddNote(ctx context.Context, appID string, in NoteInput) (doma
 		if err != nil {
 			return err
 		}
-		if err := s.DB.CreateNote(ctx, n); err != nil {
+		provider, err := s.notesProvider(ctx, a.UserID)
+		if err != nil {
+			return err
+		}
+		if provider == NotesInObsidian {
+			n, err = s.addVaultNote(ctx, a, n)
+		} else {
+			err = s.DB.CreateNote(ctx, n)
+		}
+		if err != nil {
 			return err
 		}
 		return s.audit(ctx, a, "note.create", "note", n.ID, n.Name+" ("+app.Title+")", map[string]any{"application_id": appID})
@@ -66,7 +75,7 @@ func (s *Service) ListNotes(ctx context.Context, appID string) ([]domain.Note, e
 	if _, err := s.DB.GetApplication(ctx, a.UserID, appID); err != nil {
 		return nil, err
 	}
-	return s.DB.ListNotes(ctx, a.UserID, appID)
+	return s.listNotes(ctx, a, appID)
 }
 
 func (s *Service) GetNote(ctx context.Context, id string) (domain.Note, error) {
@@ -74,7 +83,11 @@ func (s *Service) GetNote(ctx context.Context, id string) (domain.Note, error) {
 	if err != nil {
 		return domain.Note{}, err
 	}
-	return s.DB.GetNote(ctx, a.UserID, id)
+	n, root, err := s.loadNote(ctx, a, id)
+	if root != nil {
+		root.Close()
+	}
+	return n, err
 }
 
 func (s *Service) UpdateNote(ctx context.Context, id string, p NotePatch) (domain.Note, error) {
@@ -87,9 +100,12 @@ func (s *Service) UpdateNote(ctx context.Context, id string, p NotePatch) (domai
 	}
 	var out domain.Note
 	err = s.DB.WithTx(ctx, func(ctx context.Context) error {
-		cur, err := s.DB.GetNote(ctx, a.UserID, id)
+		cur, root, err := s.loadNote(ctx, a, id)
 		if err != nil {
 			return err
+		}
+		if root != nil {
+			defer root.Close()
 		}
 		if p.Version > 0 && cur.Version != p.Version {
 			return domain.VersionConflict("note", cur.Version)
@@ -116,17 +132,26 @@ func (s *Service) UpdateNote(ctx context.Context, id string, p NotePatch) (domai
 		if p.Append != nil && strings.TrimSpace(*p.Append) != "" {
 			next.Body = domain.AppendNotes(next.Body, *p.Append)
 		}
-		if next.Body, err = domain.BoundText("body", next.Body, notesMax); err != nil {
-			return err
+		if next.Body != cur.Body {
+			if next.Body, err = domain.BoundText("body", next.Body, notesMax); err != nil {
+				return err
+			}
 		}
 		next.UpdatedAt = s.now()
-		if err := s.DB.UpdateNote(ctx, next); err != nil {
+		if root != nil {
+			out, err = s.saveVaultNote(ctx, root, cur, next)
+		} else {
+			err = s.DB.UpdateNote(ctx, next)
+		}
+		if err != nil {
 			return err
 		}
 		if err := s.audit(ctx, a, "note.update", "note", id, next.Name, map[string]any{"application_id": cur.ApplicationID}); err != nil {
 			return err
 		}
-		out, err = s.DB.GetNote(ctx, a.UserID, id)
+		if root == nil {
+			out, err = s.DB.GetNote(ctx, a.UserID, id)
+		}
 		return err
 	})
 	return out, err
@@ -141,10 +166,20 @@ func (s *Service) DeleteNote(ctx context.Context, id string, version int) (domai
 		return domain.Deleted{}, versionRequired("note")
 	}
 	err = s.DB.WithTx(ctx, func(ctx context.Context) error {
+		n, root, err := s.loadNote(ctx, a, id)
+		if err != nil {
+			return err
+		}
+		if root != nil {
+			defer root.Close()
+		}
 		if err := s.DB.DeleteNote(ctx, a.UserID, id, version); err != nil {
 			return err
 		}
-		return s.audit(ctx, a, "note.delete", "note", id, "deleted note", nil)
+		if err := s.audit(ctx, a, "note.delete", "note", id, "deleted note", nil); err != nil || root == nil {
+			return err
+		}
+		return trashVaultNote(ctx, root, n)
 	})
 	if err != nil {
 		return domain.Deleted{}, err

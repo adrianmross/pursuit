@@ -65,6 +65,8 @@ export type Note = {
   version: number
   created_at?: string
   updated_at?: string
+  // Opens the note in the app it lives in, when that isn't Pursuit.
+  open_url?: string
 }
 
 // A question from a round's notes, with where it was asked.

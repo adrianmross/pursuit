@@ -93,6 +93,18 @@ pursuit rounds delete ROUND_ID
 pursuit questions list --q migration
 ```
 
+### `pursuit notes`
+
+An application's notes files: Markdown of their own, beside its notes and its rounds' notes.
+
+```bash
+pursuit notes add APP_ID --name "Salary research" --file notes.md
+pursuit notes list APP_ID
+pursuit notes set NOTE_ID --append "Asked for the band"
+pursuit notes provider             # where they live: pursuit or obsidian
+pursuit notes provider obsidian    # move them to the server's Obsidian vault
+```
+
 ### `pursuit roles` / `pursuit companies`
 
 Standard `list`, `get`, `create`, `update`, `delete` on roles and companies.

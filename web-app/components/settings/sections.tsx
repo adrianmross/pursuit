@@ -1,12 +1,13 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { CreditCard, Database, Download, FlaskConical, Info, LayoutPanelTop, Rows3, ScanSearch, SlidersHorizontal } from "lucide-react"
+import { CreditCard, Database, Download, FlaskConical, Info, LayoutPanelTop, NotebookPen, Rows3, ScanSearch, SlidersHorizontal } from "lucide-react"
 import { api, AppearanceSettings, platformSections, SettingsChoice as Choice, SettingsRow as Row, type SettingsSection } from "@adrianmross/appkit-ui"
 import { FILTERS, MORE, SORTS } from "@/lib/types"
 import { getDefaultSort, getDefaultStatus, OUTLINE_TABS, PAGE_CARDS, setDefaultSort, setDefaultStatus, type TabPlace } from "@/lib/settings"
 import { CustomFieldsManager } from "@/components/CustomFieldsManager"
 import { SearchPanel } from "@/components/settings/SearchPanel"
+import { NotesPanel } from "@/components/settings/NotesPanel"
 import { AboutPanel } from "@/components/settings/AboutPanel"
 import { ExperimentalPanel, PlanPanel } from "@/components/settings/ExperimentalPanel"
 import { Button } from "@adrianmross/appkit-ui/ui/button"
@@ -166,6 +167,13 @@ export const SECTIONS: SettingsSection[] = [
       ["Application page cards", "listing related documents history hide show"],
       ["Details tabs", "rounds tasks questions notes own card separate overview"],
     ],
+  },
+  {
+    id: "notes",
+    label: "Notes",
+    icon: <NotebookPen />,
+    render: () => <NotesPanel />,
+    items: [["Keep notes files in", "obsidian vault markdown provider notion where notes live"]],
   },
   {
     id: "table",

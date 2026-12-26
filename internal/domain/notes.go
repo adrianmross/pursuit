@@ -40,9 +40,15 @@ type Note struct {
 	Version       int             `json:"version"`
 	CreatedAt     time.Time       `json:"created_at"`
 	UpdatedAt     time.Time       `json:"updated_at"`
+	// OpenURL opens the note in the app it lives in; empty in Pursuit itself.
+	OpenURL string `json:"open_url,omitempty"`
+	// Path and Hash point at the file a vault holds: where it is, and its
+	// text when last read. Empty when Pursuit holds the body.
+	Path string `json:"-"`
+	Hash string `json:"-"`
 }
 
-var NoteFields = []string{"id", "application_id", "name", "body", "questions", "version", "created_at", "updated_at"}
+var NoteFields = []string{"id", "application_id", "name", "body", "questions", "version", "created_at", "updated_at", "open_url"}
 
 // StagePlan is one application's own process: its names for the round
 // stages (Prepared through Final), keyed by the stage they stand for, and the

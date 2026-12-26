@@ -52,6 +52,8 @@ On a server with no local disk (Vercel), upload the résumé instead. Prepare at
 pursuit documents add --kind base_resume --file resume.pdf
 ```
 
+To keep notes files in an Obsidian vault on the same computer, set `PURSUIT_OBSIDIAN_VAULT` to its folder and pick Obsidian in Settings, Notes. The vault then holds the only copy.
+
 ## Verifying a release
 
 Every release archive and the extension zip from [GitHub Releases](https://github.com/adrianmross/pursuit/releases) carries a signed build provenance attestation. Check a download with the GitHub CLI:

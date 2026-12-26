@@ -683,4 +683,25 @@ var migrations = []migration{{
 		`CREATE INDEX events_subject_idx ON events(subject_type, subject_id, occurred_at, id)`,
 		`CREATE INDEX events_user_idx ON events(user_id, occurred_at, id)`,
 	},
+}, {
+	version: "031",
+	stmts: []string{
+		// Where a user keeps notes files: "pursuit" (the body column) or
+		// "obsidian" (files in a vault, the row only points at one). path is
+		// the file inside the vault and hash its text when last read, so an
+		// edit made in Obsidian shows up as a new version.
+		`CREATE TABLE note_settings (
+			user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+			provider TEXT NOT NULL
+		)`,
+		`CREATE TABLE note_folders (
+			application_id TEXT PRIMARY KEY REFERENCES applications(id) ON DELETE CASCADE,
+			user_id TEXT NOT NULL,
+			path TEXT NOT NULL,
+			UNIQUE (user_id, path)
+		)`,
+		`ALTER TABLE notes ADD COLUMN path TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE notes ADD COLUMN hash TEXT NOT NULL DEFAULT ''`,
+		`CREATE UNIQUE INDEX notes_path_idx ON notes(user_id, path) WHERE path <> ''`,
+	},
 }}

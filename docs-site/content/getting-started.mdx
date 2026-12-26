@@ -59,6 +59,18 @@ export PURSUIT_CONTACT_EMAIL=you@example.com
 
 `profile.json` is `{"answers": {"email": "...", "work_authorization": "..."}}`. Keys match form questions after lowercasing and turning other characters into underscores (`why_us`, `cover_letter`).
 
+## Notes in Obsidian
+
+When pursuit runs on the computer your vault is on, notes files can live there instead of in the database. Point the server at the vault's folder, then pick Obsidian in Settings, Notes (or run `pursuit notes provider obsidian`):
+
+```bash
+export PURSUIT_OBSIDIAN_VAULT="$HOME/Documents/My vault"
+```
+
+The vault then holds the only copy. Each application gets a folder, `Pursuit/<company> - <title>`, and every Markdown file in it is one of its notes, whichever app made it. An edit in Obsidian shows in pursuit when you come back to it. If both changed the same note, pursuit keeps both. Deleting a note in pursuit moves its file to the vault's `.trash`; deleting an application leaves its folder alone. Keep the folder's name: pursuit looks for it there.
+
+An application's own notes and its rounds' notes stay in pursuit. The vault is for the owner of a single-tenant server, so the hosted site can't offer it: it has no way to reach a folder on your computer.
+
 ## Postgres, for more than one replica
 
 ```bash

@@ -36,3 +36,6 @@ export const PAGE_CARDS = [
   ["cardArtifacts", "Documents", "Résumés, cover letters and files."],
   ["cardHistory", "History", "Every change to the application."],
 ] as const
+
+// Fired on window after Settings moves the notes files to another provider.
+export const NOTES_MOVED = "pursuit:notes-moved"
